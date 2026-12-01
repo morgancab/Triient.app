@@ -31,7 +31,7 @@ Le rapport du lancement (courses ajoutées, dates, désaccords) se lit dans l'on
 | [Challenge Family](https://challengefamily.com/races/) | Monde | 3 : organisateur |
 | [Finishers](https://www.finishers.com/disciplines/triathlons/triathlons-m/triathlons-m-en-france), date « confirmée » | France, L, M, S | 2 : annoncée confirmée |
 | [Triatlón Noticias](https://en.triatlonnoticias.com/calendario/calendario-ironman-703-europa-2027/), statut « Confirmed » | 70.3 Europe | 2 : annoncée confirmée |
-| [SportsPal](https://thesportspal.com/middle-distance-triathlon-europe) | 70.3 et distance complète, Europe | 1 : calendrier sans statut |
+| [SportsPal](https://thesportspal.com/llms.txt) (API JSON publique `/api/events`, hors championnats et duathlons) | 70.3 et distance complète, Europe | 1 : calendrier sans statut |
 | Finishers, date « à venir » | France | 0 : le mois seulement |
 
 Les épreuves World Triathlon ne sont pas copiées ici : l'app les interroge en direct par l'API officielle (`/pub/races`, voir `strava-worker/worker.js`).

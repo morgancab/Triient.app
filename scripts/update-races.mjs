@@ -74,13 +74,22 @@ async function finishers(size) {
       : { name: e.name, city, cc: e.countryCode, format: found, month: Number(String(e.date).slice(5, 7)), monthDate: e.date, rank: 0 }];
   });
 }
-async function sportsPal(path, format) {
-  const html = await get('https://thesportspal.com/' + path);
-  const ld = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((x) => JSON.parse(x[1]));
-  return ld.filter((o) => o['@type'] === 'ItemList').flatMap((o) => o.itemListElement || []).map((x) => x.item).filter((e) => e && e['@type'] === 'Event' && e.startDate).map((e) => {
-    const a = (e.location && e.location.address) || {};
-    return { name: e.name, city: a.addressLocality || '', country: a.addressCountry || '', format, date: String(e.startDate).slice(0, 10), rank: 1 };
-  });
+/* SportsPal : API JSON publique, documentée dans https://thesportspal.com/llms.txt (les pages du site sont désormais derrière
+   une vérification anti-robot de Cloudflare, depuis fin novembre 2026). 20 courses par page, on suit la pagination. */
+async function sportsPal(band, format) {
+  const out = [];
+  for (let page = 1, last = 1; page <= last && page <= 20; page++) {
+    const j = JSON.parse(await get('https://thesportspal.com/api/events?sport=triathlon&place=Europe&format_band=' + band + '&date_from=' + TODAY + '&page=' + page));
+    last = (j.pagination && j.pagination.last_page) || 1;
+    for (const e of j.data || []) {
+      if (!e.start_date || !(e.distance_bands || []).includes(band)) continue;
+      // l'API liste plus large que l'ancienne page : on écarte les championnats et finales (sélection ou qualification) et les duathlons
+      if (/\bchampionships?\b|\bfinals?\b/i.test(e.name) || (/duathlon/i.test(e.name) && !/triathlon/i.test(e.name))) continue;
+      out.push({ name: e.name, city: e.city || '', country: e.country || '', format, date: String(e.start_date).slice(0, 10), rank: 1 });
+    }
+    if (page < last) await new Promise((r) => setTimeout(r, 500));   // politesse envers le serveur
+  }
+  return out;
 }
 async function triatlonNoticias() {
   const y0 = Number(TODAY.slice(0, 4)), out = [];
@@ -105,8 +114,8 @@ const SOURCES = [
   ['Finishers (France, L)', () => finishers('l')],
   ['Finishers (France, M)', () => finishers('m')],
   ['Finishers (France, S)', () => finishers('s')],
-  ['SportsPal (70.3 Europe)', () => sportsPal('middle-distance-triathlon-europe', 'half')],
-  ['SportsPal (distance complète Europe)', () => sportsPal('long-distance-triathlon-europe', 'full')],
+  ['SportsPal (70.3 Europe)', () => sportsPal('middle', 'half')],
+  ['SportsPal (distance complète Europe)', () => sportsPal('long', 'full')],
   ['Triatlón Noticias (70.3 Europe)', triatlonNoticias],
 ];
 
