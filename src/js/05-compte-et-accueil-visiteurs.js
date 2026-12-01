@@ -405,8 +405,22 @@ function acctBoot(){
     if(m.v>(x.v||0)){
       x.conflict=true;x.paused=true;save0();
       if(JSON.stringify(cloudPayload(true))===x.sig)acctCall('GET','/pub/account/data').then(function(j){if(j.ok&&j.data){cloudApply(j.data);x.v=j.v;x.t=j.updated;x.conflict=false;x.paused=false;x.sig=JSON.stringify(cloudPayload(true));save0();location.reload();}});
-      else toast('Une version plus récente existe dans ton compte (Réglages → Compte)');
+      else{
+        toast('Une version plus récente existe dans ton compte (Réglages → Compte)');
+        acctAdoptKey();
+      }
     }else if(JSON.stringify(cloudPayload(true))!==x.sig)acctSchedule();
+  }).catch(function(){});
+}
+/* Désaccord avec le compte (modifications ici, ou appareil resté longtemps sans servir : le format envoyé a pu changer entre-temps) :
+   on ne remplace pas le plan, mais on reprend quand même la clé Garmin du compte. Elle vient de l'appareil le plus récent ; l'ancienne
+   clé a pu être remplacée sur intervals.icu (« Generate API Key ») et ne plus marcher ici. */
+function acctAdoptKey(){
+  return acctCall('GET','/pub/account/data').then(function(j){
+    var k=j&&j.ok&&j.data&&j.data.gk,sv=state.sv||{};
+    if(!k||k===sv.key)return;
+    state.sv={url:j.data.gu||PUB_API,key:k};delete state.ui.gkOff;save0();
+    if(typeof syncActs==='function')syncActs(true,false);
   }).catch(function(){});
 }
 function acctForce(){
