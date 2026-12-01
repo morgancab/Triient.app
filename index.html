@@ -205,7 +205,7 @@ svg[data-ch]{touch-action:pan-y;cursor:crosshair}
 #tip .tm{color:var(--t2)}
 .dates{display:flex;gap:10px;margin:8px 0 0}
 .dates label{flex:1;font-size:12px;color:var(--t2)}
-.dates input{display:block;width:100%;height:40px;margin-top:3px;border-radius:10px;border:0;background:var(--card2);color:var(--t1);font-size:15px;padding:0 10px;font-family:inherit;color-scheme:dark}
+.dates input{display:block;width:100%;height:40px;margin-top:3px;border-radius:10px;border:0;background:var(--card2);color:var(--t1);font-size:16px;padding:0 10px;font-family:inherit;color-scheme:dark}
 .rhero{text-align:center;padding:20px 16px 18px;background:linear-gradient(160deg,#262932,#15161b)}
 .rhero .big{font-size:54px;line-height:1.05;font-weight:800;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
 .rline{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -760,7 +760,7 @@ h1{font-size:32px;letter-spacing:-.035em}
 .wzok .tick{width:68px;height:68px;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;display:grid;place-items:center;margin:0 auto 14px}
 .wzok h3{margin:0 0 4px;font-size:22px}
 .wzerr{color:#ff6b5e;font-size:14px;line-height:1.45;margin:0 0 12px}
-.wzkey{width:100%;height:52px;border-radius:14px;border:0;background:var(--card3);color:var(--t1);font-size:15px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:0 14px;margin:0 0 10px}
+.wzkey{width:100%;height:52px;border-radius:14px;border:0;background:var(--card3);color:var(--t1);font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:0 14px;margin:0 0 10px}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;margin:0 0 10px}
 a.btn.pri{color:#000}
 /* accueil */
@@ -2986,7 +2986,11 @@ function renderWiz(){
   showSheet('Connecter Garmin','Étape '+s+' sur 3',h);
 }
 function wzVerify(){
-  var key=(wz.key||'').trim().replace(/\s+/g,''),base=cloudBase(),H={'X-Icu-Key':key};
+  // iPhone : le champ peut être rempli sans événement « input » (remplissage automatique, gestionnaire de mots de passe, dictée) : on relit le champ.
+  // On ferme aussi le clavier, pour que le résultat ou le message d'erreur s'affiche bien à l'écran.
+  var fld=document.getElementById('wz-key');if(fld&&fld.value)wz.key=fld.value;
+  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}
+  var key=(wz.key||'').trim().replace(/[\s​-‍﻿]+/g,''),base=cloudBase(),H={'X-Icu-Key':key};
   wz.err='';wz.key=key;
   if(!/^[A-Za-z0-9_-]{10,80}$/.test(key)){wz.err='Cette clé ne ressemble pas à une clé API intervals.icu. Copie-la en entier, sans espace.';renderWiz();return;}
   wz.busy=true;renderWiz();
@@ -3006,8 +3010,13 @@ function wzVerify(){
 }
 function wzPaste(){
   try{
-    navigator.clipboard.readText().then(function(t){wz.key=String(t||'').trim();renderWiz();if(wz.key.length>=20)wzVerify();},function(){toast('Colle la clé dans le champ');});
-  }catch(e){toast('Colle la clé dans le champ');}
+    navigator.clipboard.readText().then(function(t){wz.key=String(t||'').trim();renderWiz();if(wz.key.length>=20)wzVerify();},wzPasteHere);
+  }catch(e){wzPasteHere();}
+}
+// lecture du presse-papiers refusée (fréquent sur iPhone) : on place le curseur dans le champ pour un appui long → « Coller »
+function wzPasteHere(){
+  var f=document.getElementById('wz-key');if(f)try{f.focus();}catch(e){}
+  toast('Appuie longuement dans le champ, puis « Coller »');
 }
 function svFoldHtml(){
   var sv=state.sv,linked=!!(sv.url&&sv.key),h='';
@@ -5970,7 +5979,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

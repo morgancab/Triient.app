@@ -183,7 +183,7 @@ svg[data-ch]{touch-action:pan-y;cursor:crosshair}
 #tip .tm{color:var(--t2)}
 .dates{display:flex;gap:10px;margin:8px 0 0}
 .dates label{flex:1;font-size:12px;color:var(--t2)}
-.dates input{display:block;width:100%;height:40px;margin-top:3px;border-radius:10px;border:0;background:var(--card2);color:var(--t1);font-size:15px;padding:0 10px;font-family:inherit;color-scheme:dark}
+.dates input{display:block;width:100%;height:40px;margin-top:3px;border-radius:10px;border:0;background:var(--card2);color:var(--t1);font-size:16px;padding:0 10px;font-family:inherit;color-scheme:dark}
 .rhero{text-align:center;padding:20px 16px 18px;background:linear-gradient(160deg,#262932,#15161b)}
 .rhero .big{font-size:54px;line-height:1.05;font-weight:800;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
 .rline{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -738,7 +738,7 @@ h1{font-size:32px;letter-spacing:-.035em}
 .wzok .tick{width:68px;height:68px;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;display:grid;place-items:center;margin:0 auto 14px}
 .wzok h3{margin:0 0 4px;font-size:22px}
 .wzerr{color:#ff6b5e;font-size:14px;line-height:1.45;margin:0 0 12px}
-.wzkey{width:100%;height:52px;border-radius:14px;border:0;background:var(--card3);color:var(--t1);font-size:15px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:0 14px;margin:0 0 10px}
+.wzkey{width:100%;height:52px;border-radius:14px;border:0;background:var(--card3);color:var(--t1);font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:0 14px;margin:0 0 10px}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;margin:0 0 10px}
 a.btn.pri{color:#000}
 /* accueil */

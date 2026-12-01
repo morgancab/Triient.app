@@ -191,7 +191,11 @@ function renderWiz(){
   showSheet('Connecter Garmin','Étape '+s+' sur 3',h);
 }
 function wzVerify(){
-  var key=(wz.key||'').trim().replace(/\s+/g,''),base=cloudBase(),H={'X-Icu-Key':key};
+  // iPhone : le champ peut être rempli sans événement « input » (remplissage automatique, gestionnaire de mots de passe, dictée) : on relit le champ.
+  // On ferme aussi le clavier, pour que le résultat ou le message d'erreur s'affiche bien à l'écran.
+  var fld=document.getElementById('wz-key');if(fld&&fld.value)wz.key=fld.value;
+  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}
+  var key=(wz.key||'').trim().replace(/[\s​-‍﻿]+/g,''),base=cloudBase(),H={'X-Icu-Key':key};
   wz.err='';wz.key=key;
   if(!/^[A-Za-z0-9_-]{10,80}$/.test(key)){wz.err='Cette clé ne ressemble pas à une clé API intervals.icu. Copie-la en entier, sans espace.';renderWiz();return;}
   wz.busy=true;renderWiz();
@@ -211,8 +215,13 @@ function wzVerify(){
 }
 function wzPaste(){
   try{
-    navigator.clipboard.readText().then(function(t){wz.key=String(t||'').trim();renderWiz();if(wz.key.length>=20)wzVerify();},function(){toast('Colle la clé dans le champ');});
-  }catch(e){toast('Colle la clé dans le champ');}
+    navigator.clipboard.readText().then(function(t){wz.key=String(t||'').trim();renderWiz();if(wz.key.length>=20)wzVerify();},wzPasteHere);
+  }catch(e){wzPasteHere();}
+}
+// lecture du presse-papiers refusée (fréquent sur iPhone) : on place le curseur dans le champ pour un appui long → « Coller »
+function wzPasteHere(){
+  var f=document.getElementById('wz-key');if(f)try{f.focus();}catch(e){}
+  toast('Appuie longuement dans le champ, puis « Coller »');
 }
 function svFoldHtml(){
   var sv=state.sv,linked=!!(sv.url&&sv.key),h='';

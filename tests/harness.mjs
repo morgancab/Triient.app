@@ -51,7 +51,7 @@ export function loadApp({ race, today = '2027-01-15', hash = '#dash', state = {}
   vm.createContext(ctx);
   racesScript.runInContext(ctx);
   mainScript.runInContext(ctx);
-  return { IM: ctx.IM, view: () => doc.getElementById('view').innerHTML, sheet: () => doc.getElementById('sheet').innerHTML, RACE_CAT: ctx.RACE_CAT, store };
+  return { IM: ctx.IM, view: () => doc.getElementById('view').innerHTML, sheet: () => doc.getElementById('sheet').innerHTML, RACE_CAT: ctx.RACE_CAT, store, doc };
 }
 // Toutes les séances du plan, et tout leur texte après remplacement des repères
 export function sessions(IM) { return IM.PLAN.flatMap((w) => w.days.flatMap((d) => d.sessions)); }
