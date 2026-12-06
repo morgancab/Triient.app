@@ -1071,3 +1071,11 @@ button:focus-visible{outline-color:var(--brand)}
 .lgs-det.s-det{display:block;padding:0 0 16px;border-top:0}
 .lgs-det .goal{margin-top:0}
 .lgs-hint{margin:-4px 0 8px;font-size:13px;line-height:18px;color:var(--t3)}
+/* Suivi : zoom sur le plan d’un utilisateur (minutes prévues en gris, faites en couleur ; semaine en cours soulignée, semaines à venir estompées) */
+.adm-hist.adm-pw i em{position:relative;background:var(--card3,#2a2a30);overflow:hidden}
+.adm-pw em b{position:absolute;left:0;right:0;bottom:0;display:block;background:var(--brand,#D7FF3A)}
+.adm-pw i.fut em{opacity:.65}
+.adm-pw i.cur em{box-shadow:0 0 0 1.5px var(--t1)}
+.adm-pw i.on em{background:var(--t3)}
+.adm-pw i.on em b{background:var(--t1)}
+.scard .adm-sp{padding:4px 16px 14px}

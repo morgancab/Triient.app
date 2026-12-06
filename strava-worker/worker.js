@@ -245,6 +245,9 @@ async function accountRoutes(req, url, env) {
           await env.DB.prepare('UPDATE users SET installed = (SELECT MAX(installed) FROM devices WHERE user_id = ?1), garmin = (SELECT MAX(garmin) FROM devices WHERE user_id = ?1), sent = (SELECT MAX(sent) FROM devices WHERE user_id = ?1), acts = (SELECT MAX(acts) FROM devices WHERE user_id = ?1) WHERE id = ?1').bind(sub).run();
         } catch (e) { /* table devices absente (schema6.sql pas encore appliqué) : valeurs du dernier appareil */ }
       }
+      // résumé du plan semaine par semaine (schema7.sql) : ignoré tant que la colonne n'existe pas
+      const ps = cleanPlanSum(b.p);
+      if (ps) { try { await env.DB.prepare('UPDATE users SET plan_sum = ? WHERE id = ?').bind(JSON.stringify(ps), sub).run(); } catch (e) { /* schema7.sql pas encore appliqué */ } }
       // première visite suivie (visits encore vide) : comptée même si l'ancienne version de l'app venait de passer
       if (dev && prev && (prev.visits == null || !prev.last_seen || now - prev.last_seen > 30 * 60000)) {
         await env.DB.prepare("INSERT INTO visits (user_id, t, kind, device, installed) VALUES (?, ?, 'visit', ?, ?)").bind(sub, now, dev, inst).run();
@@ -325,7 +328,7 @@ async function adminUser(req, url, env) {
     ok: true,
     user: { id, email: u.email, name: u.name, created: u.created, lastLogin: u.last_login, seen: u.last_seen || u.last_login, done: u.prog_done, total: u.prog_total,
       device: u.device || null, installed: u.installed, garmin: u.garmin, garminKey: !!(d && d.gks), sent: u.sent, acts: u.acts, visits: u.visits, owner: isAdmin(env, u.email), dataUpdated: u.data_updated || null },
-    race: r ? { name: r.name, city: r.city, date: r.date, format: r.format, weeks: r.weeks, level: r.level, sessions: r.sessions,
+    race: r ? { name: r.name, city: r.city, date: r.date, start: r.start, format: r.format, weeks: r.weeks, level: r.level, sessions: r.sessions,
       swimM: Number(r.swimM) || 0, bikeM: Number(r.bikeM) || 0, runM: Number(r.runM) || 0, bikeUp: Number(r.bikeUp) || 0, runUp: Number(r.runUp) || 0,
       // volumes par sport réglés par l'athlète (minutes par semaine : début de prépa, pic)
       vt: r.vt && typeof r.vt === 'object' ? Object.fromEntries(['swim', 'bike', 'run'].filter((k) => Array.isArray(r.vt[k])).map((k) => [k, [Number(r.vt[k][0]) || 0, Number(r.vt[k][1]) || 0]])) : null,
@@ -335,26 +338,40 @@ async function adminUser(req, url, env) {
     // Courses intermédiaires, champs utiles seulement
     steps: (Array.isArray(d && d.st) ? d.st : []).slice(0, 50).map((x) => ({ name: String(x.name || '').slice(0, 120), city: String(x.city || '').slice(0, 80), kind: x.kind, format: x.format, distM: Number(x.distM) || 0, date: x.date, prio: x.prio, added: x.added })),
     visits, devices,
+    ps: parsePlanSum(u.plan_sum),   // résumé du plan semaine par semaine (null tant que son app ne l'a pas envoyé)
   });
 }
+/* Résumé du plan envoyé par l'app à chaque visite : seulement des nombres (séances prévues / faites, minutes), jamais de texte libre.
+   { cw: semaine en cours (0 = pas commencé), wk: [[prévues, faites, min prévues, min faites], …] (60 semaines max),
+     sp: { sport: [mêmes 4 nombres, séances passées seulement] }, ld: dernière séance faite (AAAA-MM-JJ), gl / mn: cochées par Garmin / à la main } */
+function cleanPlanSum(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.wk) || !p.wk.length || p.wk.length > 60) return null;
+  const int = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
+  const four = (a) => (Array.isArray(a) ? [int(a[0], 500), int(a[1], 500), int(a[2], 100000), int(a[3], 100000)] : [0, 0, 0, 0]);
+  const sp = {};
+  if (p.sp && typeof p.sp === 'object') for (const k of ['swim', 'bike', 'run', 'brick', 'str']) if (p.sp[k]) sp[k] = four(p.sp[k]);
+  return { v: 1, cw: int(p.cw, 60), wk: p.wk.map(four), sp, ld: /^\d{4}-\d{2}-\d{2}$/.test(p.ld || '') ? p.ld : '', gl: int(p.gl, 5000), mn: int(p.mn, 5000) };
+}
+function parsePlanSum(t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function isAdmin(env, email) {
   return String(env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(String(email || '').toLowerCase());
 }
 async function adminOverview(req, env) {
   const a = await adminMe(req, env);
   if (a.res) return a.res;
-  const base = "id, email, name, created, COALESCE(last_seen, last_login) AS seen, prog_done, prog_total, json_extract(data, '$.race.name') AS race, json_extract(data, '$.race.date') AS race_date, json_extract(data, '$.race.format') AS race_format, json_extract(data, '$.race.weeks') AS race_weeks, json_extract(data, '$.race.swimM') AS race_swim, json_extract(data, '$.race.bikeM') AS race_bike, json_extract(data, '$.race.runM') AS race_run";
+  const base = "id, email, name, created, COALESCE(last_seen, last_login) AS seen, prog_done, prog_total, json_extract(data, '$.race.name') AS race, json_extract(data, '$.race.date') AS race_date, json_extract(data, '$.race.format') AS race_format, json_extract(data, '$.race.weeks') AS race_weeks, json_extract(data, '$.race.start') AS race_start, json_extract(data, '$.race.swimM') AS race_swim, json_extract(data, '$.race.bikeM') AS race_bike, json_extract(data, '$.race.runM') AS race_run";
   let rows;
-  try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }
-  catch (e) { rows = (await env.DB.prepare('SELECT ' + base + ' FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }   // schema5.sql pas encore appliqué
+  try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits, plan_sum FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }
+  catch (e0) { try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }   // schema7.sql pas encore appliqué
+  catch (e) { rows = (await env.DB.prepare('SELECT ' + base + ' FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; } }   // schema5.sql pas encore appliqué
   const now = Date.now(), ago = (d) => now - d * 86400000, others = rows.filter((r) => !isAdmin(env, r.email));
   const count = (f) => others.filter(f).length;
   return json({
     ok: true,
     totals: { users: others.length, withPlan: count((r) => r.race), new7: count((r) => r.created >= ago(7)), new30: count((r) => r.created >= ago(30)), active7: count((r) => r.seen >= ago(7)), active30: count((r) => r.seen >= ago(30)),
       installed: count((r) => r.installed), garmin: count((r) => r.garmin), sent: others.reduce((s, r) => s + (r.sent || 0), 0) },
-    users: rows.map((r) => ({ id: r.id, email: r.email, name: r.name, created: r.created, seen: r.seen, done: r.prog_done, total: r.prog_total, race: r.race, raceDate: r.race_date, format: r.race_format, weeks: r.race_weeks, swimM: Number(r.race_swim) || 0, bikeM: Number(r.race_bike) || 0, runM: Number(r.race_run) || 0, owner: isAdmin(env, r.email),
-      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits })),
+    users: rows.map((r) => ({ id: r.id, email: r.email, name: r.name, created: r.created, seen: r.seen, done: r.prog_done, total: r.prog_total, race: r.race, raceDate: r.race_date, raceStart: r.race_start, format: r.race_format, weeks: r.race_weeks, swimM: Number(r.race_swim) || 0, bikeM: Number(r.race_bike) || 0, runM: Number(r.race_run) || 0, owner: isAdmin(env, r.email),
+      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits, ps: parsePlanSum(r.plan_sum) })),
   });
 }
 

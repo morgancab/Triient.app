@@ -334,11 +334,28 @@ function devInfo(){
   var br=/FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|LinkedInApp/.test(ua)?'appli tierce':/SamsungBrowser/.test(ua)?'Samsung Internet':/EdgA?\/|EdgiOS/.test(ua)?'Edge':/OPR\/|OPiOS/.test(ua)?'Opera':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'navigateur';
   return {dev:os+' · '+(inst?'app installée':br),inst:inst?1:0};
 }
+/* Résumé du plan pour le suivi propriétaire (progression détaillée) : par semaine [séances prévues, faites, minutes prévues, faites],
+   par sport sur les séances passées (jusqu'à aujourd'hui), date de la dernière séance faite, séances cochées par Garmin ou à la main.
+   Aucun réglage, aucune activité Garmin : seulement ce qui est prévu et ce qui est fait. */
+function planSum(){
+  var wk=[],sp={},ld='',gl=0,mn=0,td=isoDate(today()),st=status();
+  PLAN.forEach(function(w){
+    var r=[0,0,0,0];
+    w.days.forEach(function(day){var dd=isoDate(day.date);day.sessions.forEach(function(s){
+      if(s.sp==='rest')return;
+      var ok=isDone(s),dm=ok?Math.round(doneMin(s)):0,x=null;
+      r[0]++;r[2]+=s.min;if(ok){r[1]++;r[3]+=dm;if(LK.s2a[s.id])gl++;else mn++;if(dd>ld)ld=dd;}
+      if(dd<=td&&s.sp!=='race'){x=sp[s.sp]||(sp[s.sp]=[0,0,0,0]);x[0]++;x[2]+=s.min;if(ok){x[1]++;x[3]+=dm;}}
+    });});
+    wk.push(r);
+  });
+  return {v:1,cw:st.s==='before'?0:st.w,wk:wk,sp:sp,ld:ld,gl:gl,mn:mn};
+}
 var pingTimer=null,pingSig='',pingT=0;
 function acctPingSoon(){if(!DEV&&acct()&&!pingTimer)pingTimer=setTimeout(function(){pingTimer=null;acctPing();},5000);}
 function acctPing(){
   var a=acct();if(!a)return;
-  var t=SETUP?null:stats().t,b=t?{done:t.d,total:t.n}:{};
+  var t=SETUP?null:stats().t,b=t?{done:t.d,total:t.n,p:planSum()}:{};
   if(statsOn()){var di=devInfo(),sv=state.sv||{};b.dev=di.dev;b.inst=di.inst;b.g=sv.url&&sv.key?1:0;b.sent=Object.keys(state.ui.sent||{}).length;b.acts=(sv.acts||[]).length;}
   var sig=JSON.stringify(b);
   if(sig===pingSig&&Date.now()-pingT<12e5)return;
@@ -486,7 +503,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (nombre de séances faites) et ta date de dernière visite.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+

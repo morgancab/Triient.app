@@ -20,6 +20,7 @@ function admBadges(u){
   if(u.installed!=null)b.push(u.installed?'<span class="chip ok">App installée</span>':'<span class="chip">Navigateur</span>');
   if(u.garmin!=null)b.push(u.garmin?'<span class="chip ok">Garmin</span>':'<span class="chip">Sans Garmin</span>');
   if(u.sent)b.push('<span class="chip">'+u.sent+' envoi'+(u.sent>1?'s':'')+' montre</span>');
+  var ad=admAdh(u.ps);if(ad&&ad.p4!=null)b.push('<span class="chip'+(ad.p4>=70?' ok':'')+'">4 dernières semaines : '+ad.p4+' %</span>');
   return b.length?'<div class="adm-b">'+b.join('')+'</div>':'';
 }
 function admUser(u){
@@ -29,6 +30,60 @@ function admUser(u){
     '<div class="adm-r">'+(u.race?'<b>'+esc(u.race)+'</b><br><span class="small muted">'+[rd?fmtDay(rd)+' '+rd.getFullYear():'',u.format==='custom'&&admDist(u)?admDist(u):admFmt(u.format),u.weeks?u.weeks+' semaines':''].filter(Boolean).map(esc).join(' · ')+'</span>':'<span class="small muted">Aucun plan créé</span>')+'</div>'+
     (u.race?(u.total?'<div class="pr-h" style="margin:8px 0 5px"><span>Progression</span><span>'+u.done+' / '+u.total+' séances · '+pctv+' %</span></div>'+bar(pctv):'<div class="small muted" style="margin-top:8px">Progression pas encore reçue</div>'):'')+
     admBadges(u)+'<div class="small muted" style="margin-top:8px">Inscrit le '+esc(admFull(u.created))+(u.visits?' · '+u.visits+' visite'+(u.visits>1?'s':''):'')+'</div></button>';
+}
+/* ---------- Zoom sur le plan d'un utilisateur ----------
+   ps : résumé envoyé par son app à chaque visite (voir planSum). wk[i] = [séances prévues, faites, minutes prévues, faites] de la semaine i+1 ;
+   sp = mêmes nombres par sport, sur les séances déjà passées ; cw = semaine en cours (0 : plan pas commencé). */
+function admAdh(ps){
+  if(!ps||!ps.wk)return null;
+  var cw=ps.cw||0,n=0,d=0,n4=0,d4=0,k;
+  Object.keys(ps.sp||{}).forEach(function(s){n+=ps.sp[s][0];d+=ps.sp[s][1];});
+  for(k=Math.max(1,cw-4);k<cw;k++){var w=ps.wk[k-1];if(w){n4+=w[0];d4+=w[1];}}   // 4 dernières semaines terminées
+  return {cw:cw,n:n,d:d,p:n?admPct(d,n):null,n4:n4,d4:d4,p4:n4?admPct(d4,n4):null};
+}
+function admPlanZoom(ps,r,now){
+  var a=admAdh(ps);
+  if(!a)return '<div class="adm-kv"><span>Pas encore reçu : il arrivera à sa prochaine ouverture de l’app (version du 3 décembre ou plus récente)</span></div>';
+  now=now||Date.now();
+  var kv=function(k,v){return '<div class="adm-kv"><span>'+k+'</span><b>'+v+'</b></div>';},st=r&&parseISO(r.start),nw=ps.wk.length,ld=parseISO(ps.ld);
+  var mx=Math.max.apply(null,ps.wk.map(function(w){return w[2];}).concat([1]));
+  var bars=ps.wk.map(function(w,i){
+    var n=i+1,ds=st?addDays(st,i*7):null,cls=n>a.cw?'fut':n===a.cw?'cur':'';
+    var t='Sem. '+n+(ds?' ('+fmtDay(ds)+')':'')+' : '+w[1]+' / '+w[0]+' séance'+(w[0]>1?'s':'')+' · '+fh(w[3])+' / '+fh(w[2]);
+    return '<i class="'+cls+'" data-t="'+esc(t)+'" title="'+esc(t)+'"><em style="height:'+Math.max(6,Math.round(w[2]/mx*100))+'%"><b style="height:'+(w[2]?Math.min(100,Math.round(w[3]/w[2]*100)):0)+'%"></b></em></i>';
+  }).join('');
+  var n0=new Date(now),since=ld?diffDays(new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()),ld):null;   // en jours de calendrier
+  var h=kv('Semaine en cours',a.cw?a.cw+' sur '+nw:(st?'Commence le '+esc(fmtDay(st)+' '+st.getFullYear()):'Pas commencé'))+
+    kv('Séances passées faites',a.n?a.d+' / '+a.n+' · '+a.p+' %':'<span class="muted">Aucune séance passée</span>')+
+    kv('4 dernières semaines',a.n4?a.d4+' / '+a.n4+' · '+a.p4+' %':'<span class="muted">Pas encore de semaine terminée</span>')+
+    kv('Dernière séance faite',ld?esc(fmtDay(ld)+' '+ld.getFullYear())+'<br><span class="small muted">'+(since<=0?'aujourd’hui':'il y a '+since+' j')+'</span>':'<span class="muted">Aucune</span>')+
+    kv('Cochées par Garmin / à la main',(ps.gl||0)+' / '+(ps.mn||0));
+  h+='<div class="adm-hw"><div class="adm-ro"><span>Minutes prévues (gris) et faites (couleur), semaine par semaine</span></div><div class="adm-hist adm-pw">'+bars+'</div><div class="adm-hl"><span>Sem. 1</span><span>Sem. '+nw+'</span></div></div>';
+  var sps=['swim','bike','run','brick','str'].filter(function(k){return ps.sp&&ps.sp[k]&&ps.sp[k][0];});
+  if(sps.length)h+='<div class="adm-sp">'+sps.map(function(k){var x=ps.sp[k];return prRow(esc(SPN[k]==='Brick'?'Enchaînement':SPN[k]==='Renfo'?'Renforcement':SPN[k]),x[1]+' / '+x[0]+' · '+fh(x[3])+' / '+fh(x[2]),admPct(x[1],x[0]),'var(--'+(k==='brick'?'run':k)+')');}).join('')+
+    '<p class="small muted" style="margin:6px 0 0">Par sport : séances déjà passées seulement.</p></div>';
+  return h;
+}
+/* À relancer : plan commencé, course à venir, et absent depuis 7 jours ou plus, ou aucune séance faite sur ses 2 dernières semaines terminées. */
+function admToNudge(users,now){
+  now=now||Date.now();var DAY=864e5,td=isoDate(new Date(now));
+  return users.filter(function(u){return !u.owner&&u.race&&u.raceDate>=td&&u.raceStart&&u.raceStart<=td;}).map(function(u){
+    var abs=Math.floor((now-u.seen)/DAY),ps=u.ps,cw=ps&&ps.cw||0,n2=0,d2=0,k,why=[];
+    if(ps)for(k=Math.max(1,cw-2);k<cw;k++){var w=ps.wk[k-1];if(w){n2+=w[0];d2+=w[1];}}
+    if(abs>=7)why.push('absent depuis '+abs+' j');
+    if(n2&&!d2)why.push('aucune séance sur ses 2 dernières semaines');
+    if(!why.length)return null;
+    if(!u.done)why.push('aucune séance faite depuis le début');
+    return {u:u,abs:abs,why:why};
+  }).filter(Boolean).sort(function(a,b){return b.abs-a.abs;});
+}
+function admNudgeHtml(list){
+  if(!list.length)return '<p class="small muted" style="margin:0">Personne à relancer : tous les plans commencés sont suivis.</p>';
+  return list.map(function(x){var u=x.u;
+    return '<button class="adm-u" data-act="admuser" data-id="'+esc(u.id||'')+'"><div class="row"><b class="adm-n">'+esc(u.name||u.email)+'</b><span class="sp"></span>'+ic('right',16)+'</div>'+
+      '<div class="small muted adm-e">'+esc(u.email)+'</div><div class="small" style="margin-top:6px">'+esc(x.why.join(' · '))+'</div>'+
+      '<div class="small muted" style="margin-top:4px">'+esc(u.race)+(u.ps&&u.ps.cw?' · semaine '+u.ps.cw+' sur '+u.ps.wk.length:'')+'</div></button>';
+  }).join('')+'<p class="small muted" style="margin:8px 4px 0">Plans commencés, course à venir : absent depuis 7 jours ou plus, ou aucune séance faite sur ses 2 dernières semaines terminées.</p>';
 }
 /* Fiche d'un utilisateur (#admin?s=usr:ID) */
 var admCache={},admCur=null;
@@ -59,6 +114,7 @@ function admDetail(j){
       (r.vt&&Object.keys(r.vt).length?kv('Volumes réglés',VT_UI.filter(function(x){return r.vt[x[0]];}).map(function(x){var v=r.vt[x[0]];return esc(x[1])+' : '+(v[0]===v[1]?fh(v[0]):fh(v[0])+' → '+fh(v[1]));}).join('<br>')):'')+
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
   else h+=grp2('Plan',kv('Course','<span class="muted">Aucun plan créé</span>'));
+  if(r)h+=grp2('Son plan, semaine par semaine',admPlanZoom(j.ps,r),true);
   var sts=(j.steps||[]).slice().sort(function(x,y){return x.date>y.date?1:-1;});
   if(r)h+=grp2('Courses intermédiaires'+(sts.length?' · '+sts.length:''),sts.length?sts.map(function(st){
     var sd=parseISO(st.date),k=STEP_K[st.kind]?st.kind:'tri';
@@ -237,6 +293,8 @@ function vAdmin(){
     (adminErr?'<p class="small muted" style="margin:12px 0 0">Dernière mise à jour impossible : '+esc(adminErr)+'</p>':''),true);
   h+='<div class="rng" role="group" aria-label="Période" style="margin:0 0 12px">'+[7,30,90].map(function(x){return '<button data-act="admdays" data-v="'+x+'" aria-pressed="'+(admDays===x)+'">'+x+' jours</button>';}).join('')+'</div>';
   h+=admAnalytics(adminD,adminEv,admDays);
+  var nudge=admToNudge(adminD.users);
+  h+=admFoldHtml('adm-relance','À relancer',nudge.length?nudge.length+' compte'+(nudge.length>1?'s':''):'personne',admNudgeHtml(nudge),!!nudge.length);
   h+=admFoldHtml('adm-users','Utilisateurs',adminD.users.length+' compte'+(adminD.users.length>1?'s':''),adminD.users.map(admUser).join(''),true);
   return h;
 }
