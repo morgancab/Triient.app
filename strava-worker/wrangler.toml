@@ -16,6 +16,11 @@ SINCE = "2026-01-01"
 # Tant qu'il est vide, la connexion Google est masquée dans l'app.
 GOOGLE_CLIENT_ID = "502757245043-gdt980nau1f2gbs9bu0qqfu69mdcau1u.apps.googleusercontent.com"
 
+# Notification la veille de la course : clé publique VAPID (la clé privée est le secret VAPID_PRIVATE).
+# Les deux se créent avec : node scripts/vapid-keys.mjs (voir NOTIFICATIONS.md). Vide = notifications désactivées.
+VAPID_PUBLIC = "BMx1CepjBFw7aIUED8M0L9IlC-A1M4narQjCLNcfdfL7T40YoAteigpeRBafAH4g7sbR03xfQ812SfQiP52ciQU"
+APP_URL = "https://triient.vercel.app"
+
 # Suivi propriétaire (onglet Plus → Suivi de l'app) : secret ADMIN_EMAILS, e-mails Google autorisés séparés par des virgules.
 #   npx wrangler secret put ADMIN_EMAILS
 # Statistiques d'usage anonymes (compteurs agrégés par jour : aucun identifiant, aucune adresse IP stockée)
@@ -23,3 +28,7 @@ GOOGLE_CLIENT_ID = "502757245043-gdt980nau1f2gbs9bu0qqfu69mdcau1u.apps.googleuse
 binding = "DB"
 database_name = "triathlon-stats"
 database_id = "c9824bed-b4cf-4ecc-8f9b-97733998e435"
+
+# Tâche planifiée : chaque jour à 17 h UTC (18 h à Paris en hiver, 19 h en été) : notification aux personnes dont la course a lieu le lendemain
+[triggers]
+crons = ["0 17 * * *"]

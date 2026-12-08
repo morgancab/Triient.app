@@ -28,6 +28,10 @@ export default {
   async fetch(req, env) {
     return addCors(req, env, await route(req, env));
   },
+  // Tâche planifiée (wrangler.toml, [triggers] crons) : chaque soir, notification aux personnes dont la course a lieu le lendemain
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(pushEveRun(env));
+  },
 };
 
 async function route(req, env) {
@@ -54,12 +58,13 @@ async function route(req, env) {
       if (url.pathname === '/pub/races' && req.method === 'GET') return pubRaces(url, env);
       if (url.pathname === '/pub/ev' && req.method === 'POST') return pubEvent(req, env);
       if (url.pathname.startsWith('/pub/sync/')) return pubSync(req, url, env);
-      if (url.pathname === '/pub/config' && req.method === 'GET') return json({ googleClientId: env.GOOGLE_CLIENT_ID && env.SESSION_SECRET && env.DB ? env.GOOGLE_CLIENT_ID : '' });   // pas annoncée tant que le secret de session ou la base manquent : l'app ne se verrouille pas par erreur
+      if (url.pathname === '/pub/config' && req.method === 'GET') return json({ googleClientId: env.GOOGLE_CLIENT_ID && env.SESSION_SECRET && env.DB ? env.GOOGLE_CLIENT_ID : '', vapid: env.VAPID_PUBLIC && env.VAPID_PRIVATE ? env.VAPID_PUBLIC : '' });   // pas annoncée tant que le secret de session ou la base manquent : l'app ne se verrouille pas par erreur
       if (url.pathname === '/pub/auth/google' && req.method === 'POST') return authGoogle(req, env);
       if (url.pathname.startsWith('/pub/account')) return accountRoutes(req, url, env);
       if (url.pathname === '/pub/admin/overview' && req.method === 'GET') return adminOverview(req, env);
       if (url.pathname === '/pub/admin/user' && req.method === 'GET') return adminUser(req, url, env);
       if (url.pathname === '/pub/admin/stats' && req.method === 'GET') { const a = await adminMe(req, env); return a.res || adminStats(url, env); }   // compteurs anonymes, pour le compte Google du propriétaire
+      if (url.pathname === '/pub/admin/push/test' && req.method === 'POST') { const a = await adminMe(req, env); return a.res || json(await pushEveRun(env, Date.now(), a.sub)); }   // « M'envoyer une notification de test »
       return new Response('Triient worker : OK', { status: 200 });
     } catch (e) {
       return json({ error: String((e && e.message) || e) }, 500);
@@ -210,6 +215,20 @@ async function accountRoutes(req, url, env) {
     await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(sub).run();
     try { await env.DB.prepare('DELETE FROM visits WHERE user_id = ?').bind(sub).run(); } catch (e) { /* table absente */ }
     try { await env.DB.prepare('DELETE FROM devices WHERE user_id = ?').bind(sub).run(); } catch (e) { /* table absente */ }
+    try { await env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(sub).run(); await env.DB.prepare('DELETE FROM push_log WHERE user_id = ?').bind(sub).run(); } catch (e) { /* tables absentes */ }
+    return json({ ok: true });
+  }
+  // Notification la veille de la course : abonnement de cet appareil (POST {sub: PushSubscription.toJSON()}) ou désabonnement (DELETE {endpoint})
+  if (path === '/push' && (req.method === 'POST' || req.method === 'DELETE')) {
+    let b = null;
+    try { b = await req.json(); } catch (e) { return json({ ok: false, error: 'corps invalide' }, 400); }
+    const s = (b && b.sub) || {}, ep = String((req.method === 'POST' ? s.endpoint : b && b.endpoint) || '');
+    if (!/^https:\/\/\S{10,800}$/.test(ep)) return json({ ok: false, error: 'abonnement invalide' }, 400);
+    if (req.method === 'DELETE') { await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').bind(ep, sub).run(); return json({ ok: true }); }
+    const k = s.keys || {}, p = String(k.p256dh || ''), au = String(k.auth || '');
+    if (!/^[A-Za-z0-9_-]{80,100}$/.test(p) || !/^[A-Za-z0-9_-]{16,30}$/.test(au)) return json({ ok: false, error: 'clés invalides' }, 400);
+    await env.DB.prepare('INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth')
+      .bind(ep, sub, p, au, Date.now()).run();
     return json({ ok: true });
   }
   if (path === '/export' && req.method === 'GET') {
@@ -366,13 +385,95 @@ async function adminOverview(req, env) {
   catch (e) { rows = (await env.DB.prepare('SELECT ' + base + ' FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; } }   // schema5.sql pas encore appliqué
   const now = Date.now(), ago = (d) => now - d * 86400000, others = rows.filter((r) => !isAdmin(env, r.email));
   const count = (f) => others.filter(f).length;
+  const push = {}, eve = {};   // appareils abonnés à la notification de veille, et notifications déjà envoyées, par utilisateur
+  try {
+    ((await env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM push_subs GROUP BY user_id').all()).results || []).forEach((x) => { push[x.user_id] = x.n; });
+    ((await env.DB.prepare('SELECT user_id, kind, at FROM push_log').all()).results || []).forEach((x) => { (eve[x.user_id] = eve[x.user_id] || []).push({ k: x.kind, at: x.at }); });
+  } catch (e) { /* schema8.sql pas encore appliqué */ }
+  let pushLast = null;
+  try { pushLast = env.KV ? JSON.parse((await env.KV.get('push:last')) || 'null') : null; } catch (e) { pushLast = null; }
   return json({
     ok: true,
+    pushCfg: { ready: !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE), last: pushLast },
     totals: { users: others.length, withPlan: count((r) => r.race), new7: count((r) => r.created >= ago(7)), new30: count((r) => r.created >= ago(30)), active7: count((r) => r.seen >= ago(7)), active30: count((r) => r.seen >= ago(30)),
       installed: count((r) => r.installed), garmin: count((r) => r.garmin), sent: others.reduce((s, r) => s + (r.sent || 0), 0) },
     users: rows.map((r) => ({ id: r.id, email: r.email, name: r.name, created: r.created, seen: r.seen, done: r.prog_done, total: r.prog_total, race: r.race, raceDate: r.race_date, raceStart: r.race_start, format: r.race_format, weeks: r.race_weeks, swimM: Number(r.race_swim) || 0, bikeM: Number(r.race_bike) || 0, runM: Number(r.race_run) || 0, owner: isAdmin(env, r.email),
-      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits, ps: parsePlanSum(r.plan_sum) })),
+      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits, ps: parsePlanSum(r.plan_sum), push: push[r.id] || 0, eve: eve[r.id] || [] })),
   });
+}
+
+/* ---------- Notification la veille de la course ----------
+   La personne l'active dans l'app installée (obligatoire sur iPhone) : son appareil s'abonne (Web Push) et l'abonnement est enregistré
+   dans push_subs. Chaque soir (wrangler.toml, crons), on cherche les courses du lendemain (heure de Paris) et on envoie une notification
+   à chaque appareil abonné ; push_log évite tout second envoi pour la même course. Abonnement expiré (404 / 410) : supprimé.
+   Clés VAPID : VAPID_PUBLIC (variable) et VAPID_PRIVATE (secret), créées par scripts/vapid-keys.mjs. Dernier passage dans KV « push:last ».
+   Chiffrement du message : RFC 8291 (aes128gcm) ; signature VAPID : RFC 8292 (JWT ES256). */
+const PUSH_TTL = 10 * 3600;   // un téléphone éteint le soir la reçoit encore le lendemain matin, avant le départ
+const parisDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });   // AAAA-MM-JJ
+const firstName = (name) => { const w = String(name || '').trim().split(/\s+/)[0] || ''; const x = w === w.toUpperCase() ? w.toLowerCase() : w; return x ? x.charAt(0).toUpperCase() + x.slice(1) : ''; };
+// Course au nom générique de l'app (« Sprint 2027 », « Demi-distance (70.3) 2027 ») : pas de nom à afficher
+const genericRace = (n) => /^(Sprint|Olympique|Demi-distance \(70\.3\)|Distance complète \(140\.6\)|Autre distance) \d{4}$/.test(String(n || '').trim());
+function pushText(u) {
+  const p = firstName(u.name), nm = String(u.race || '').trim();
+  return { title: genericRace(nm) || !nm ? 'Demain, c’est ta course !' : 'Demain : ' + nm, body: 'C’est le grand jour' + (p ? ', ' + p : '') + ' ! Prépare ton sac ce soir, mange bien et couche-toi tôt. Bonne course !', tag: 'race-eve', url: './' };
+}
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+async function pushEncrypt(p256dh, authSecret, text) {
+  const ua = unb64u(p256dh), auth = unb64u(authSecret);
+  const as = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, as.privateKey, 256));
+  const ikm = await hkdf(auth, shared, cat(enc.encode('WebPush: info\0'), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']);
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, cek, cat(enc.encode(text), new Uint8Array([2]))));
+  const head = new Uint8Array(21); head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  return cat(head, asPub, ct);
+}
+async function vapidAuth(env, endpoint, now) {
+  const pub = unb64u(env.VAPID_PUBLIC);
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: env.VAPID_PRIVATE, x: b64u(pub.slice(1, 33)), y: b64u(pub.slice(33, 65)) }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const part = (o) => b64u(enc.encode(JSON.stringify(o)));
+  const body = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: env.APP_URL || 'https://triient.vercel.app' });
+  return 'vapid t=' + body + '.' + b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body))) + ', k=' + env.VAPID_PUBLIC;
+}
+// Envoie à un appareil ; renvoie le code HTTP du service de notification (201 = accepté)
+async function pushSend(env, s, payload, now) {
+  const r = await fetch(s.endpoint, { method: 'POST', headers: { Authorization: await vapidAuth(env, s.endpoint, now), TTL: String(PUSH_TTL), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' },
+    body: await pushEncrypt(s.p256dh, s.auth, JSON.stringify(payload)) });
+  if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(s.endpoint).run();
+  return r.status;
+}
+// Passage du soir. onlyUser : bouton de test du Suivi (le propriétaire reçoit tout de suite la notification de sa course, sans rien noter).
+async function pushEveRun(env, now = Date.now(), onlyUser) {
+  const res = { at: now, sent: 0, people: 0, gone: 0, err: '', test: !!onlyUser };
+  try {
+    if (!env.DB) throw new Error('base indisponible');
+    if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) throw new Error('clés VAPID manquantes (scripts/vapid-keys.mjs)');
+    const tomorrow = parisDay(now + 86400000);
+    const users = onlyUser
+      ? (await env.DB.prepare("SELECT id, name, json_extract(data, '$.race.name') AS race, json_extract(data, '$.race.date') AS date FROM users WHERE id = ?").bind(onlyUser).all()).results || []
+      : (await env.DB.prepare("SELECT u.id, u.name, json_extract(u.data, '$.race.name') AS race, json_extract(u.data, '$.race.date') AS date FROM users u WHERE json_extract(u.data, '$.race.date') = ? AND EXISTS (SELECT 1 FROM push_subs p WHERE p.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM push_log l WHERE l.user_id = u.id AND l.kind = ?)").bind(tomorrow, 'eve:' + tomorrow).all()).results || [];
+    for (const u of users) {
+      const subs = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id = ?').bind(u.id).all()).results || [];
+      if (onlyUser && !subs.length) throw new Error('aucun appareil abonné : active le rappel dans l’app installée (Réglages → Ma course)');
+      let ok = 0;
+      for (const s of subs) {
+        try { const st = await pushSend(env, s, pushText(u), now); if (st >= 200 && st < 300) ok++; else if (st === 404 || st === 410) res.gone++; else res.err = 'service de notification : ' + st; }
+        catch (e) { res.err = String((e && e.message) || e); }
+      }
+      res.sent += ok;
+      if (ok) { res.people++; if (!onlyUser) await env.DB.prepare('INSERT OR IGNORE INTO push_log (user_id, kind, at) VALUES (?, ?, ?)').bind(u.id, 'eve:' + tomorrow, now).run(); }
+    }
+  } catch (e) { res.err = String((e && e.message) || e); }
+  try { if (env.KV && !onlyUser) await env.KV.put('push:last', JSON.stringify(res)); } catch (e) { /* sans gravité */ }
+  return res;
 }
 
 /* ---------- Sauvegarde cloud chiffrée, sans compte ----------
