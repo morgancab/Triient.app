@@ -2,7 +2,9 @@
 
 La veille de sa course, en fin de journée (vers 18 h à Paris, 19 h en été), le serveur envoie une notification à chaque personne qui :
 - a **installé l'app** sur l'écran d'accueil (sur iPhone, les notifications ne marchent que comme ça, à partir d'iOS 16.4) ;
-- a **activé le rappel**, soit avec la carte de l'Accueil, soit dans Réglages → Ma course.
+- a **activé le rappel**, soit avec la carte de l'Accueil, soit dans Réglages → Ma course. L'iPhone demande l'autorisation seulement à ce moment-là, au toucher du bouton **Activer** : Apple interdit de la demander toute seule à l'ouverture.
+
+Le bouton de test du Suivi est réservé aux comptes admin.
 
 La notification n'est envoyée qu'une fois par course. C'est gratuit : le service de notification d'Apple, de Google ou de Mozilla relaie le message, et il est chiffré de bout en bout.
 
