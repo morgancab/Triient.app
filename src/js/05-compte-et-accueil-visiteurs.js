@@ -308,7 +308,7 @@ function renderGate(){
 }
 function acct(){return state.ui&&state.ui.acct;}
 function loadPubCfg(){
-  var after=function(){if((gateShown||gateNeeded()||SETUP)&&!typing())render(true);};
+  var after=function(){if((gateShown||gateNeeded()||SETUP)&&!typing())render(true);else if(rnOffer()&&tab==='dash')safeRender();rnBoot();};
   try{fetch(cloudBase()+'/pub/config').then(function(r){return r.json();}).then(function(j){pubCfg=j||{};after();}).catch(function(){pubCfg={err:true};after();});}catch(e){pubCfg={err:true};}
 }
 function acctCall(method,path,body){
@@ -432,6 +432,57 @@ function acctBoot(){
 /* Désaccord avec le compte (modifications ici, ou appareil resté longtemps sans servir : le format envoyé a pu changer entre-temps) :
    on ne remplace pas le plan, mais on reprend quand même la clé Garmin du compte. Elle vient de l'appareil le plus récent ; l'ancienne
    clé a pu être remplacée sur intervals.icu (« Generate API Key ») et ne plus marcher ici. */
+/* ---------- Rappel la veille de la course (notification) ----------
+   Seulement dans l'app installée (obligatoire sur iPhone), connecté, et avec l'accord de la personne (demandé au toucher d'un bouton).
+   L'appareil s'abonne (Web Push, clé publique VAPID donnée par /pub/config) et l'abonnement est enregistré dans son compte ;
+   le serveur envoie la notification la veille de la course, en fin de journée. state.ui.rn : 'on' (activé) | 'off' (refusé ou coupé). */
+function rnKey(){return (pubCfg&&pubCfg.vapid)||'';}
+function rnSupported(){try{return !DEV&&!!acct()&&isStandalone()&&('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);}catch(e){return false;}}
+function rnOn(){return state.ui.rn==='on'&&rnSupported()&&Notification.permission==='granted';}
+// Carte de l'Accueil : proposée une fois, tant que la course est à 2 jours ou plus
+function rnOffer(){return !state.ui.rn&&rnSupported()&&!!rnKey()&&Notification.permission!=='denied'&&diffDays(RACE_DATE,today())>=2;}
+function rnEve(){return fmtDay(addDays(RACE_DATE,-1));}
+function rnCard(){
+  if(!rnOffer())return '';
+  return '<section class="card inst"><div class="inst-h">'+ic('bell',20)+'<b>Un rappel la veille de ta course</b></div><p>Reçois une notification le '+esc(rnEve())+' en fin de journée, pour préparer ton sac et arriver serein le jour J.</p>'+
+    '<div class="btns"><button class="btn pri" data-act="rnon">Activer</button><button class="btn" data-act="rnno">Non merci</button></div></section>';
+}
+// Ligne des Réglages (Ma course)
+function rnSettingsHtml(){
+  if(!rnSupported()||!rnKey())return '';
+  var on=rnOn(),den=Notification.permission==='denied';
+  return '<div class="row" style="margin:14px 0 0"><div style="flex:1"><b style="font-size:14.5px">Rappel la veille de la course</b><div class="small muted">'+(den?'Notifications bloquées : autorise-les pour Triient dans les réglages du téléphone':'Notification le '+esc(rnEve())+' en fin de journée')+'</div></div>'+
+    (den?'':'<button class="chip'+(on?' hl':'')+'" style="border:0;min-height:36px;padding:0 16px" data-act="rntog" aria-pressed="'+on+'">'+(on?'Activé':'Désactivé')+'</button>')+'</div>';
+}
+function rnB64(s){var p=s.replace(/-/g,'+').replace(/_/g,'/');while(p.length%4)p+='=';var b=atob(p),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+function rnSubscribe(){
+  var k=rnKey();if(!k)return Promise.reject(new Error('indisponible'));
+  return navigator.serviceWorker.ready.then(function(reg){
+    return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:rnB64(k)});});
+  }).then(function(s){return acctCall('POST','/pub/account/push',{sub:s.toJSON()});}).then(function(j){if(!j||!j.ok)throw new Error((j&&j.error)||'refus');state.ui.rnT=Date.now();save0();});
+}
+function rnRefresh(){render(true);if(sheetKey==='settings')openSheet();}
+// À appeler directement depuis le toucher (sinon l'iPhone refuse de demander l'autorisation)
+function rnEnable(){
+  if(!rnSupported())return;
+  var ask;try{ask=Notification.requestPermission();}catch(e){ask=null;}
+  Promise.resolve(ask).then(function(p){
+    p=p||Notification.permission;
+    if(p!=='granted'){state.ui.rn='off';save0();rnRefresh();toast('Notifications refusées : tu peux les autoriser dans les réglages du téléphone');return;}
+    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
+  }).catch(function(){toast('Activation impossible pour l’instant, réessaie plus tard');});
+}
+function rnDisable(){
+  state.ui.rn='off';save0();rnRefresh();toast('Rappel désactivé');
+  try{navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(s){
+    if(!s)return;var ep=s.endpoint;return s.unsubscribe().then(function(){return acctCall('DELETE','/pub/account/push',{endpoint:ep});});
+  }).catch(function(){});}catch(e){}
+}
+// Au démarrage : abonnement renvoyé chaque semaine (il peut changer, ou appartenir à un nouveau compte sur ce téléphone)
+function rnBoot(){
+  if(!rnOn()||!rnKey()||Date.now()-(state.ui.rnT||0)<7*864e5)return;
+  rnSubscribe().catch(function(){});
+}
 function acctAdoptKey(){
   return acctCall('GET','/pub/account/data').then(function(j){
     var k=j&&j.ok&&j.data&&j.data.gk,sv=state.sv||{};
@@ -503,7 +554,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+

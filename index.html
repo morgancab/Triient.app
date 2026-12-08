@@ -1221,6 +1221,7 @@ var ICONS={
   check:'<path d="M20 6 9 17l-5-5"/>',
   gear:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
   share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
   watch:'<rect x="6" y="6" width="12" height="12" rx="3"/><path d="m9 6 .6-3h4.8l.6 3M9 18l.6 3h4.8l.6-3M12 9.5V12l1.5 1.2"/>'
@@ -2222,6 +2223,7 @@ function vHome(){
   var nxs=nextStep();if(nxs){var nxd=diffDays(parseYmd(nxs.date),today());h+='<p class="hline"><b>Prochaine course : '+esc(nxs.name)+'</b> · '+(nxd?'J-'+nxd:'aujourd’hui')+'</p>';}
   // installation : dans le navigateur d'une autre appli, rien ne marche (ni installation ni connexion) : on le dit d'abord
   h+=inAppHtml('app')||(instDue()?instHtml('accueil'):'');
+  h+=rnCard();   // rappel la veille de la course (app installée)
   h+=todayHtml(st,cur);
   // cette semaine : un seul bloc (jours, avancement, thème)
   h+='<div class="sh"><h2>'+(st.s==='before'?'Première semaine':'Cette semaine')+'</h2><button class="lnk" data-act="gowk" data-w="'+st.w+'">Voir le détail'+ic('right',16)+'</button></div>'+
@@ -3111,7 +3113,7 @@ function renderGate(){
 }
 function acct(){return state.ui&&state.ui.acct;}
 function loadPubCfg(){
-  var after=function(){if((gateShown||gateNeeded()||SETUP)&&!typing())render(true);};
+  var after=function(){if((gateShown||gateNeeded()||SETUP)&&!typing())render(true);else if(rnOffer()&&tab==='dash')safeRender();rnBoot();};
   try{fetch(cloudBase()+'/pub/config').then(function(r){return r.json();}).then(function(j){pubCfg=j||{};after();}).catch(function(){pubCfg={err:true};after();});}catch(e){pubCfg={err:true};}
 }
 function acctCall(method,path,body){
@@ -3235,6 +3237,57 @@ function acctBoot(){
 /* Désaccord avec le compte (modifications ici, ou appareil resté longtemps sans servir : le format envoyé a pu changer entre-temps) :
    on ne remplace pas le plan, mais on reprend quand même la clé Garmin du compte. Elle vient de l'appareil le plus récent ; l'ancienne
    clé a pu être remplacée sur intervals.icu (« Generate API Key ») et ne plus marcher ici. */
+/* ---------- Rappel la veille de la course (notification) ----------
+   Seulement dans l'app installée (obligatoire sur iPhone), connecté, et avec l'accord de la personne (demandé au toucher d'un bouton).
+   L'appareil s'abonne (Web Push, clé publique VAPID donnée par /pub/config) et l'abonnement est enregistré dans son compte ;
+   le serveur envoie la notification la veille de la course, en fin de journée. state.ui.rn : 'on' (activé) | 'off' (refusé ou coupé). */
+function rnKey(){return (pubCfg&&pubCfg.vapid)||'';}
+function rnSupported(){try{return !DEV&&!!acct()&&isStandalone()&&('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);}catch(e){return false;}}
+function rnOn(){return state.ui.rn==='on'&&rnSupported()&&Notification.permission==='granted';}
+// Carte de l'Accueil : proposée une fois, tant que la course est à 2 jours ou plus
+function rnOffer(){return !state.ui.rn&&rnSupported()&&!!rnKey()&&Notification.permission!=='denied'&&diffDays(RACE_DATE,today())>=2;}
+function rnEve(){return fmtDay(addDays(RACE_DATE,-1));}
+function rnCard(){
+  if(!rnOffer())return '';
+  return '<section class="card inst"><div class="inst-h">'+ic('bell',20)+'<b>Un rappel la veille de ta course</b></div><p>Reçois une notification le '+esc(rnEve())+' en fin de journée, pour préparer ton sac et arriver serein le jour J.</p>'+
+    '<div class="btns"><button class="btn pri" data-act="rnon">Activer</button><button class="btn" data-act="rnno">Non merci</button></div></section>';
+}
+// Ligne des Réglages (Ma course)
+function rnSettingsHtml(){
+  if(!rnSupported()||!rnKey())return '';
+  var on=rnOn(),den=Notification.permission==='denied';
+  return '<div class="row" style="margin:14px 0 0"><div style="flex:1"><b style="font-size:14.5px">Rappel la veille de la course</b><div class="small muted">'+(den?'Notifications bloquées : autorise-les pour Triient dans les réglages du téléphone':'Notification le '+esc(rnEve())+' en fin de journée')+'</div></div>'+
+    (den?'':'<button class="chip'+(on?' hl':'')+'" style="border:0;min-height:36px;padding:0 16px" data-act="rntog" aria-pressed="'+on+'">'+(on?'Activé':'Désactivé')+'</button>')+'</div>';
+}
+function rnB64(s){var p=s.replace(/-/g,'+').replace(/_/g,'/');while(p.length%4)p+='=';var b=atob(p),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+function rnSubscribe(){
+  var k=rnKey();if(!k)return Promise.reject(new Error('indisponible'));
+  return navigator.serviceWorker.ready.then(function(reg){
+    return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:rnB64(k)});});
+  }).then(function(s){return acctCall('POST','/pub/account/push',{sub:s.toJSON()});}).then(function(j){if(!j||!j.ok)throw new Error((j&&j.error)||'refus');state.ui.rnT=Date.now();save0();});
+}
+function rnRefresh(){render(true);if(sheetKey==='settings')openSheet();}
+// À appeler directement depuis le toucher (sinon l'iPhone refuse de demander l'autorisation)
+function rnEnable(){
+  if(!rnSupported())return;
+  var ask;try{ask=Notification.requestPermission();}catch(e){ask=null;}
+  Promise.resolve(ask).then(function(p){
+    p=p||Notification.permission;
+    if(p!=='granted'){state.ui.rn='off';save0();rnRefresh();toast('Notifications refusées : tu peux les autoriser dans les réglages du téléphone');return;}
+    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
+  }).catch(function(){toast('Activation impossible pour l’instant, réessaie plus tard');});
+}
+function rnDisable(){
+  state.ui.rn='off';save0();rnRefresh();toast('Rappel désactivé');
+  try{navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(s){
+    if(!s)return;var ep=s.endpoint;return s.unsubscribe().then(function(){return acctCall('DELETE','/pub/account/push',{endpoint:ep});});
+  }).catch(function(){});}catch(e){}
+}
+// Au démarrage : abonnement renvoyé chaque semaine (il peut changer, ou appartenir à un nouveau compte sur ce téléphone)
+function rnBoot(){
+  if(!rnOn()||!rnKey()||Date.now()-(state.ui.rnT||0)<7*864e5)return;
+  rnSubscribe().catch(function(){});
+}
 function acctAdoptKey(){
   return acctCall('GET','/pub/account/data').then(function(j){
     var k=j&&j.ok&&j.data&&j.data.gk,sv=state.sv||{};
@@ -3306,7 +3359,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+
@@ -4406,6 +4459,7 @@ function admBadges(u){
   if(u.installed!=null)b.push(u.installed?'<span class="chip ok">App installée</span>':'<span class="chip">Navigateur</span>');
   if(u.garmin!=null)b.push(u.garmin?'<span class="chip ok">Garmin</span>':'<span class="chip">Sans Garmin</span>');
   if(u.sent)b.push('<span class="chip">'+u.sent+' envoi'+(u.sent>1?'s':'')+' montre</span>');
+  if(u.push)b.push('<span class="chip ok">Rappel veille de course</span>');
   var ad=admAdh(u.ps);if(ad&&ad.p4!=null)b.push('<span class="chip'+(ad.p4>=70?' ok':'')+'">4 dernières semaines : '+ad.p4+' %</span>');
   return b.length?'<div class="adm-b">'+b.join('')+'</div>':'';
 }
@@ -4665,6 +4719,32 @@ function admAnalytics(D,E,days,now){
   }
   return h;
 }
+/* ---------- Notification la veille de la course ----------
+   u.push = appareils abonnés, u.eve = notifications envoyées [{k:'eve:AAAA-MM-JJ', at}] ; adminD.pushCfg = {ready: clés VAPID en place, last: dernier passage} */
+function admPushHtml(d,now){
+  var pc=d&&d.pushCfg;
+  if(!pc)return '<p class="small muted" style="margin:0">Pas encore disponible : déploie le serveur (npx wrangler deploy).</p>';
+  now=now||Date.now();
+  var kv=function(k,v){return '<div class="adm-kv" style="padding-left:0;padding-right:0"><span>'+k+'</span><b>'+v+'</b></div>';},td=isoDate(new Date(now));
+  var subs=(d.users||[]).filter(function(u){return u.push;});
+  var sent=[];(d.users||[]).forEach(function(u){(u.eve||[]).forEach(function(x){sent.push({u:u,at:x.at});});});
+  var next=subs.filter(function(u){return u.raceDate&&u.raceDate>td;}).sort(function(a,b){return a.raceDate<b.raceDate?-1:1;});
+  var l=pc.last,h=kv('Clés de notification',pc.ready?'En place':'<span class="muted">À créer (NOTIFICATIONS.md)</span>')+
+    kv('Ont activé le rappel',subs.length?subs.map(function(u){return esc(u.name||u.email);}).join(', '):'<span class="muted">Personne</span>')+
+    kv('Dernier passage',l?esc(admFull(l.at))+'<br><span class="small'+(l.err?'':' muted')+'">'+l.people+' personne'+(l.people>1?'s':'')+' notifiée'+(l.people>1?'s':'')+(l.err?' · erreur : '+esc(l.err):'')+'</span>':'<span class="muted">Pas encore</span>');
+  if(next.length)h+='<div class="eyebrow" style="margin:16px 0 4px">Prochaines notifications</div>'+next.slice(0,8).map(function(u){var e=addDays(parseISO(u.raceDate),-1);return kv(esc(u.name||u.email)+'<br><span class="small muted">'+esc(u.race||'')+'</span>',esc(fmtDay(e)+' '+e.getFullYear()));}).join('');
+  if(sent.length)h+='<div class="eyebrow" style="margin:16px 0 4px">Déjà envoyées</div>'+sent.sort(function(a,b){return b.at-a.at;}).slice(0,8).map(function(x){return kv(esc(x.u.name||x.u.email),esc(admFull(x.at)));}).join('');
+  h+='<button class="btn" style="margin-top:14px;width:100%" data-act="admpushtest"'+(pc.ready?'':' disabled')+'>'+(admPushBusy?'Envoi…':'M’envoyer une notification de test')+'</button>'+
+    '<p class="small muted" style="margin:10px 0 0">Chaque personne l’active dans l’app installée (carte de l’Accueil ou Réglages → Ma course). Chaque soir vers 18 h (19 h en été), notification la veille de la course, une seule fois. Le test t’envoie tout de suite celle de ta propre course, sur tes appareils abonnés.</p>';
+  return h;
+}
+var admPushBusy=false;
+function admPushTest(){
+  if(admPushBusy)return;
+  admPushBusy=true;render(true);
+  acctCall('POST','/pub/admin/push/test').then(function(j){toast(j&&j.err?'Erreur : '+j.err:j&&j.sent?'Notification envoyée sur '+j.sent+' appareil'+(j.sent>1?'s':''):'Rien envoyé');})
+    .catch(function(){toast('Serveur injoignable');}).then(function(){admPushBusy=false;adminLoad();});
+}
 function vAdmin(){
   var h=topbar('Propriétaire','Suivi de l’app',false,'more');
   if(!acct())return h+emptyState('info','Connexion requise','Connecte-toi avec le compte propriétaire pour voir le suivi.','','');
@@ -4681,6 +4761,8 @@ function vAdmin(){
   h+=admAnalytics(adminD,adminEv,admDays);
   var nudge=admToNudge(adminD.users);
   h+=admFoldHtml('adm-relance','À relancer',nudge.length?nudge.length+' compte'+(nudge.length>1?'s':''):'personne',admNudgeHtml(nudge),!!nudge.length);
+  var pk=adminD.pushCfg,pn=(adminD.users||[]).filter(function(u){return u.push;}).length;
+  h+=admFoldHtml('adm-push','Notification la veille de course',pk?(pk.ready?pn+' abonné'+(pn>1?'s':''):'à configurer'):'',admPushHtml(adminD),false);
   h+=admFoldHtml('adm-users','Utilisateurs',adminD.users.length+' compte'+(adminD.users.length>1?'s':''),adminD.users.map(admUser).join(''),true);
   return h;
 }
@@ -4848,6 +4930,10 @@ document.addEventListener('click',function(e){
   else if(a==='missall')missAll();
   else if(a==='plancur'){var pc=document.querySelector('.wkt.cur');if(pc)pc.closest('.pblk').scrollIntoView({block:'start',behavior:'smooth'});}
   else if(a==='admreload')adminLoad();
+  else if(a==='rnon'||(a==='rntog'&&!rnOn()))rnEnable();
+  else if(a==='rntog')rnDisable();
+  else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}
+  else if(a==='admpushtest')admPushTest();
   else if(a==='admdays'){admDays=+d.v;adminEv=null;render(true);adminLoad();}
   else if(a==='admuser')openAdmUser(d.id);
   else if(a==='steps'){stepDraft=null;openSteps();}
@@ -5011,7 +5097,7 @@ function foldHtml(id,icon,title,sub,body,open,tint){
 function openSheet(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key),grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="scard">'+rows+'</div>';};
   sh.innerHTML='<div class="row shead"><h2>Réglages</h2><span class="sp"></span><button class="iconbtn" data-act="closesheet" aria-label="Fermer" style="background:var(--card3)">'+ic('left',22).replace('m15 18-6-6 6-6','M18 6 6 18M6 6l12 12')+'</button></div>'+
-    grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>',false,'red'))+
+    grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>'+rnSettingsHtml(),false,'red'))+
     grp('Garmin',foldHtml('garmin','bike','Connexion Garmin','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
       (linked?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
     grp('Entraînement',foldHtml('prof','gear','Mes repères','FTP, FC max, allures',
@@ -6076,7 +6162,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

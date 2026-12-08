@@ -161,6 +161,10 @@ document.addEventListener('click',function(e){
   else if(a==='missall')missAll();
   else if(a==='plancur'){var pc=document.querySelector('.wkt.cur');if(pc)pc.closest('.pblk').scrollIntoView({block:'start',behavior:'smooth'});}
   else if(a==='admreload')adminLoad();
+  else if(a==='rnon'||(a==='rntog'&&!rnOn()))rnEnable();
+  else if(a==='rntog')rnDisable();
+  else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}
+  else if(a==='admpushtest')admPushTest();
   else if(a==='admdays'){admDays=+d.v;adminEv=null;render(true);adminLoad();}
   else if(a==='admuser')openAdmUser(d.id);
   else if(a==='steps'){stepDraft=null;openSteps();}
@@ -324,7 +328,7 @@ function foldHtml(id,icon,title,sub,body,open,tint){
 function openSheet(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key),grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="scard">'+rows+'</div>';};
   sh.innerHTML='<div class="row shead"><h2>Réglages</h2><span class="sp"></span><button class="iconbtn" data-act="closesheet" aria-label="Fermer" style="background:var(--card3)">'+ic('left',22).replace('m15 18-6-6 6-6','M18 6 6 18M6 6l12 12')+'</button></div>'+
-    grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>',false,'red'))+
+    grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>'+rnSettingsHtml(),false,'red'))+
     grp('Garmin',foldHtml('garmin','bike','Connexion Garmin','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
       (linked?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
     grp('Entraînement',foldHtml('prof','gear','Mes repères','FTP, FC max, allures',

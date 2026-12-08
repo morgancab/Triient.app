@@ -20,6 +20,7 @@ function admBadges(u){
   if(u.installed!=null)b.push(u.installed?'<span class="chip ok">App installée</span>':'<span class="chip">Navigateur</span>');
   if(u.garmin!=null)b.push(u.garmin?'<span class="chip ok">Garmin</span>':'<span class="chip">Sans Garmin</span>');
   if(u.sent)b.push('<span class="chip">'+u.sent+' envoi'+(u.sent>1?'s':'')+' montre</span>');
+  if(u.push)b.push('<span class="chip ok">Rappel veille de course</span>');
   var ad=admAdh(u.ps);if(ad&&ad.p4!=null)b.push('<span class="chip'+(ad.p4>=70?' ok':'')+'">4 dernières semaines : '+ad.p4+' %</span>');
   return b.length?'<div class="adm-b">'+b.join('')+'</div>':'';
 }
@@ -279,6 +280,32 @@ function admAnalytics(D,E,days,now){
   }
   return h;
 }
+/* ---------- Notification la veille de la course ----------
+   u.push = appareils abonnés, u.eve = notifications envoyées [{k:'eve:AAAA-MM-JJ', at}] ; adminD.pushCfg = {ready: clés VAPID en place, last: dernier passage} */
+function admPushHtml(d,now){
+  var pc=d&&d.pushCfg;
+  if(!pc)return '<p class="small muted" style="margin:0">Pas encore disponible : déploie le serveur (npx wrangler deploy).</p>';
+  now=now||Date.now();
+  var kv=function(k,v){return '<div class="adm-kv" style="padding-left:0;padding-right:0"><span>'+k+'</span><b>'+v+'</b></div>';},td=isoDate(new Date(now));
+  var subs=(d.users||[]).filter(function(u){return u.push;});
+  var sent=[];(d.users||[]).forEach(function(u){(u.eve||[]).forEach(function(x){sent.push({u:u,at:x.at});});});
+  var next=subs.filter(function(u){return u.raceDate&&u.raceDate>td;}).sort(function(a,b){return a.raceDate<b.raceDate?-1:1;});
+  var l=pc.last,h=kv('Clés de notification',pc.ready?'En place':'<span class="muted">À créer (NOTIFICATIONS.md)</span>')+
+    kv('Ont activé le rappel',subs.length?subs.map(function(u){return esc(u.name||u.email);}).join(', '):'<span class="muted">Personne</span>')+
+    kv('Dernier passage',l?esc(admFull(l.at))+'<br><span class="small'+(l.err?'':' muted')+'">'+l.people+' personne'+(l.people>1?'s':'')+' notifiée'+(l.people>1?'s':'')+(l.err?' · erreur : '+esc(l.err):'')+'</span>':'<span class="muted">Pas encore</span>');
+  if(next.length)h+='<div class="eyebrow" style="margin:16px 0 4px">Prochaines notifications</div>'+next.slice(0,8).map(function(u){var e=addDays(parseISO(u.raceDate),-1);return kv(esc(u.name||u.email)+'<br><span class="small muted">'+esc(u.race||'')+'</span>',esc(fmtDay(e)+' '+e.getFullYear()));}).join('');
+  if(sent.length)h+='<div class="eyebrow" style="margin:16px 0 4px">Déjà envoyées</div>'+sent.sort(function(a,b){return b.at-a.at;}).slice(0,8).map(function(x){return kv(esc(x.u.name||x.u.email),esc(admFull(x.at)));}).join('');
+  h+='<button class="btn" style="margin-top:14px;width:100%" data-act="admpushtest"'+(pc.ready?'':' disabled')+'>'+(admPushBusy?'Envoi…':'M’envoyer une notification de test')+'</button>'+
+    '<p class="small muted" style="margin:10px 0 0">Chaque personne l’active dans l’app installée (carte de l’Accueil ou Réglages → Ma course). Chaque soir vers 18 h (19 h en été), notification la veille de la course, une seule fois. Le test t’envoie tout de suite celle de ta propre course, sur tes appareils abonnés.</p>';
+  return h;
+}
+var admPushBusy=false;
+function admPushTest(){
+  if(admPushBusy)return;
+  admPushBusy=true;render(true);
+  acctCall('POST','/pub/admin/push/test').then(function(j){toast(j&&j.err?'Erreur : '+j.err:j&&j.sent?'Notification envoyée sur '+j.sent+' appareil'+(j.sent>1?'s':''):'Rien envoyé');})
+    .catch(function(){toast('Serveur injoignable');}).then(function(){admPushBusy=false;adminLoad();});
+}
 function vAdmin(){
   var h=topbar('Propriétaire','Suivi de l’app',false,'more');
   if(!acct())return h+emptyState('info','Connexion requise','Connecte-toi avec le compte propriétaire pour voir le suivi.','','');
@@ -295,6 +322,8 @@ function vAdmin(){
   h+=admAnalytics(adminD,adminEv,admDays);
   var nudge=admToNudge(adminD.users);
   h+=admFoldHtml('adm-relance','À relancer',nudge.length?nudge.length+' compte'+(nudge.length>1?'s':''):'personne',admNudgeHtml(nudge),!!nudge.length);
+  var pk=adminD.pushCfg,pn=(adminD.users||[]).filter(function(u){return u.push;}).length;
+  h+=admFoldHtml('adm-push','Notification la veille de course',pk?(pk.ready?pn+' abonné'+(pn>1?'s':''):'à configurer'):'',admPushHtml(adminD),false);
   h+=admFoldHtml('adm-users','Utilisateurs',adminD.users.length+' compte'+(adminD.users.length>1?'s':''),adminD.users.map(admUser).join(''),true);
   return h;
 }

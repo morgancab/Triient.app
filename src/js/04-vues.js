@@ -136,6 +136,7 @@ function vHome(){
   var nxs=nextStep();if(nxs){var nxd=diffDays(parseYmd(nxs.date),today());h+='<p class="hline"><b>Prochaine course : '+esc(nxs.name)+'</b> · '+(nxd?'J-'+nxd:'aujourd’hui')+'</p>';}
   // installation : dans le navigateur d'une autre appli, rien ne marche (ni installation ni connexion) : on le dit d'abord
   h+=inAppHtml('app')||(instDue()?instHtml('accueil'):'');
+  h+=rnCard();   // rappel la veille de la course (app installée)
   h+=todayHtml(st,cur);
   // cette semaine : un seul bloc (jours, avancement, thème)
   h+='<div class="sh"><h2>'+(st.s==='before'?'Première semaine':'Cette semaine')+'</h2><button class="lnk" data-act="gowk" data-w="'+st.w+'">Voir le détail'+ic('right',16)+'</button></div>'+
