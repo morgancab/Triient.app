@@ -1075,6 +1075,12 @@ button:focus-visible{outline-color:var(--brand)}
 .adm-hist.adm-pw i em{position:relative;background:var(--card3,#2a2a30);overflow:hidden}
 .adm-pw em b{position:absolute;left:0;right:0;bottom:0;display:block;background:var(--brand,#D7FF3A)}
 .adm-pw i.fut em{opacity:.65}
+/* Suivi : prépa pas encore commencée, date de début mise en avant */
+.adm-pre{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(215,255,58,.10);text-align:left}
+.adm-pre svg{color:var(--brand,#D7FF3A);flex:none}
+.adm-pre b{display:block;font-size:14px;font-weight:600;color:var(--t1)}
+.adm-pre small{display:block;margin-top:1px;font-size:12.5px;color:var(--t2)}
+#sheet .adm-pre{margin:0 0 14px}
 .adm-pw i.cur em{box-shadow:0 0 0 1.5px var(--t1)}
 .adm-pw i.on em{background:var(--t3)}
 .adm-pw i.on em b{background:var(--t1)}

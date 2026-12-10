@@ -24,12 +24,15 @@ function admBadges(u){
   var ad=admAdh(u.ps);if(ad&&ad.p4!=null)b.push('<span class="chip'+(ad.p4>=70?' ok':'')+'">4 dernières semaines : '+ad.p4+' %</span>');
   return b.length?'<div class="adm-b">'+b.join('')+'</div>':'';
 }
+// Prépa pas encore commencée : date de début et jours restants (null si déjà commencée ou inconnue)
+function admPre(start){var d=parseISO(start);if(!d)return null;var n=diffDays(d,today());return n>0?{d:d,n:n}:null;}
+function admPreHtml(pre){return '<div class="adm-pre">'+ic('week',18)+'<span><b>Prépa : début le '+esc(fmtLong(pre.d).replace(/^./,function(c){return c.toLowerCase();}))+'</b><small>dans '+pre.n+' jour'+(pre.n>1?'s':'')+'</small></span></div>';}
 function admUser(u){
-  var pctv=u.total?Math.round(u.done/u.total*100):0,rd=parseISO(u.raceDate);
+  var pre=admPre(u.raceStart),pctv=u.total?Math.round(u.done/u.total*100):0,rd=parseISO(u.raceDate);
   return '<button class="adm-u" data-act="admuser" data-id="'+esc(u.id||'')+'"><div class="row"><b class="adm-n">'+esc(u.name||u.email)+'</b>'+(u.owner?'<span class="chip">Toi</span>':'')+'<span class="sp"></span><span class="small muted">'+esc(ago(u.seen))+'</span>'+ic('right',16)+'</div>'+
     (u.name?'<div class="small muted adm-e">'+esc(u.email)+'</div>':'')+
     '<div class="adm-r">'+(u.race?'<b>'+esc(u.race)+'</b><br><span class="small muted">'+[rd?fmtDay(rd)+' '+rd.getFullYear():'',u.format==='custom'&&admDist(u)?admDist(u):admFmt(u.format),u.weeks?u.weeks+' semaines':''].filter(Boolean).map(esc).join(' · ')+'</span>':'<span class="small muted">Aucun plan créé</span>')+'</div>'+
-    (u.race?(u.total?'<div class="pr-h" style="margin:8px 0 5px"><span>Progression</span><span>'+u.done+' / '+u.total+' séances · '+pctv+' %</span></div>'+bar(pctv):'<div class="small muted" style="margin-top:8px">Progression pas encore reçue</div>'):'')+
+    (u.race&&pre?admPreHtml(pre):u.race?(u.total?'<div class="pr-h" style="margin:8px 0 5px"><span>Progression</span><span>'+u.done+' / '+u.total+' séances · '+pctv+' %</span></div>'+bar(pctv):'<div class="small muted" style="margin-top:8px">Progression pas encore reçue</div>'):'')+
     admBadges(u)+'<div class="small muted" style="margin-top:8px">Inscrit le '+esc(admFull(u.created))+(u.visits?' · '+u.visits+' visite'+(u.visits>1?'s':''):'')+'</div></button>';
 }
 /* ---------- Zoom sur le plan d'un utilisateur ----------
@@ -105,12 +108,12 @@ function openAdmUser(id){
 function admDetail(j){
   var u=j.user,r=j.race,p=j.plan,vs=j.visits||[],kv=function(k,v){return '<div class="adm-kv"><span>'+k+'</span><b>'+v+'</b></div>';};
   var yn=function(v,a,b){return v==null?'<span class="muted">Inconnu</span>':v?a:b;},grp2=function(t,rows,def){var p=t.split(' · ');return admFoldHtml('adm-u-'+p[0].toLowerCase().replace(/[^a-z]+/g,'-'),t,'','<div class="scard">'+rows+'</div>',def);};
-  var h=grp2('Profil',
+  var pre0=r&&admPre(r.start),h=(pre0?admPreHtml(pre0):'')+grp2('Profil',
     kv('E-mail',esc(u.email))+kv('Inscrit le',esc(admFull(u.created)))+kv('Dernière visite',esc(admFull(u.seen))+'<br><span class="small muted">'+esc(ago(u.seen))+'</span>')+kv('Connexion Google',esc(admFull(u.lastLogin)))+
     kv('Visites',u.visits==null?'<span class="muted">Inconnu</span>':u.visits)+kv('Dernier appareil',u.device?esc(u.device):'<span class="muted">Inconnu</span>')+kv('App installée',yn(u.installed,'Oui','Pas encore vue')),true);
   h+=grp2('Garmin',kv('Connexion',yn(u.garmin,'Connecté','Non connecté')+(u.garminKey?' · clé dans le compte':''))+kv('Séances envoyées vers la montre',u.sent==null?'<span class="muted">Inconnu</span>':u.sent)+kv('Activités Garmin reçues',u.acts==null?'<span class="muted">Inconnu</span>':u.acts));
-  if(r){var rd=parseISO(r.date),pc=u.total?Math.round(u.done/u.total*100):0;
-    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
+  if(r){var rd=parseISO(r.date),pc=u.total?Math.round(u.done/u.total*100):0,pre=admPre(r.start),sd=parseISO(r.start);
+    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Début de prépa',sd?esc(fmtDay(sd)+' '+sd.getFullYear())+(pre?'<br><span class="small muted">dans '+pre.n+' j</span>':''):'–')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
       (r.sc?kv('Séances par sport',esc([['swim','natation'],['bike','vélo'],['run','course'],['brick','enchaînement'],['str','renfo']].filter(function(k){return r.sc[k[0]];}).map(function(k){return r.sc[k[0]]+' '+k[1];}).join(' · '))):'')+
       (r.vt&&Object.keys(r.vt).length?kv('Volumes réglés',VT_UI.filter(function(x){return r.vt[x[0]];}).map(function(x){var v=r.vt[x[0]];return esc(x[1])+' : '+(v[0]===v[1]?fh(v[0]):fh(v[0])+' → '+fh(v[1]));}).join('<br>')):'')+
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
@@ -324,7 +327,8 @@ function vAdmin(){
   h+=admFoldHtml('adm-relance','À relancer',nudge.length?nudge.length+' compte'+(nudge.length>1?'s':''):'personne',admNudgeHtml(nudge),!!nudge.length);
   var pk=adminD.pushCfg,pn=(adminD.users||[]).filter(function(u){return u.push;}).length;
   h+=admFoldHtml('adm-push','Notification la veille de course',pk?(pk.ready?pn+' abonné'+(pn>1?'s':''):'à configurer'):'',admPushHtml(adminD),false);
-  h+=admFoldHtml('adm-users','Utilisateurs',adminD.users.length+' compte'+(adminD.users.length>1?'s':''),adminD.users.map(admUser).join(''),true);
+  var npre=adminD.users.filter(function(u){return !u.owner&&u.race&&admPre(u.raceStart);}).length;
+  h+=admFoldHtml('adm-users','Utilisateurs',adminD.users.length+' compte'+(adminD.users.length>1?'s':'')+(npre?' · '+npre+' prépa'+(npre>1?'s':'')+' à venir':''),adminD.users.map(admUser).join(''),true);
   return h;
 }
 
