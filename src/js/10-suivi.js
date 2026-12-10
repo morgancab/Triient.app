@@ -229,7 +229,7 @@ function admAnalytics(D,E,days,now){
     var fz=[['Proposition vue',iv],['« Installer l’app » touché',ic_],['Installation acceptée',ia]],t0=Math.max(iv,1);
     h+=card('Installation de l’app',days+' jours',
       '<div class="adm-g" style="margin-top:0">'+tile(n?admPct(inst,n)+' %':'–','Comptes avec l’app installée',n?inst+' sur '+n:'')+tile(t('appinstalled'),'Installations signalées','Android et ordinateur : l’iPhone ne le signale pas')+
-        tile(t('inapp_view'),'Arrivées dans une autre appli','Instagram, Facebook… : ni connexion ni installation possibles')+tile(t('inapp_action'),'Lien rouvert ou copié','depuis le bandeau')+'</div>'+
+        tile(t('inapp_view'),'Arrivées dans une autre appli','Instagram, Facebook… : ni connexion ni installation possibles')+tile(t('inapp_action'),'Lien rouvert ou copié','depuis le bandeau')+tile(t('plan_link'),'Plans arrivés dans le navigateur','créés dans Instagram, rouverts dans Safari ou Chrome avec le lien')+'</div>'+
       '<div class="eyebrow" style="margin:16px 0 8px">Proposition d’installation</div>'+
       fz.map(function(st,i){var prev=i?fz[i-1][1]:0;return prRow(st[0],st[1]+(i&&prev?' · '+admPct(st[1],prev)+' %':''),Math.round(st[1]/t0*100));}).join('')+
       admRows([['« Plus tard »',t('install_later')],['Refusée dans la fenêtre du navigateur',t('install_dismissed')]],0)+

@@ -1036,6 +1036,15 @@ button:focus-visible{outline-color:var(--brand)}
 .inst .btns{margin-top:12px}
 .inst-st{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:20px;color:#d3d2ca}
 .inst-st li{margin:4px 0}
+/* Instagram : passer dans Safari / Chrome avec son plan (écran « Ton plan est prêt ») */
+.g-hand .inst-st{margin:0 0 14px}
+.g-hand-p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--t2)}
+.g-hand-p b{color:var(--t1);font-weight:600}
+.g-hand-b{display:grid;gap:10px}
+/* Grand écran d'installation après la création du plan : étapes numérotées */
+.ist-w .eyebrow{margin:0 0 4px}
+.ist-w .mi{position:relative}
+.ist-n{position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:var(--brand,#D7FF3A);color:var(--ink,#000);font:700 11px/18px var(--font,inherit);font-style:normal;text-align:center}
 .inst-st svg{display:inline-block;vertical-align:-3px;margin:0 2px}
 .wl .inst{margin:16px 0;text-align:left}
 .wl .inst-st li{display:list-item;padding:0}

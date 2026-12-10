@@ -240,14 +240,35 @@ function renderLoginStep(){
   try{document.body.classList.add('setup');}catch(e){}
   vw.className='';gateShown=true;
   var btn=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Impossible de joindre le serveur. Vérifie ta connexion.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" style="display:flex;justify-content:center;width:100%"></div></div>';
-  var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';};
+  var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';},app=inAppName(),hand=!!app&&!state.ui.stayIn;
+  // dans Instagram : l'adresse porte le plan, pour que « Ouvrir dans le navigateur externe » l'emporte aussi
+  if(hand){trackDay('inapp_view',app.toLowerCase()+':connexion');try{history.replaceState(null,'',planHandoffLink()+location.hash);}catch(e){}}
   vw.innerHTML='<div class="gate" style="padding-top:calc(var(--sat) + 40px)"><div class="g-body" style="margin-top:0">'+
-    inAppHtml('connexion')+'<div class="g-slogan" style="margin:0">Dernière étape</div><h1 class="g-t" style="margin-top:10px">Ton plan<br>est prêt</h1>'+
+    (hand?'':inAppHtml('connexion'))+'<div class="g-slogan" style="margin:0">'+(state.ui.planLink?'Ton plan t’a suivi':'Dernière étape')+'</div><h1 class="g-t" style="margin-top:10px">Ton plan<br>est prêt</h1>'+
+    (hand?handoffHtml(app,c):'')+
     (lgsWeek(c)||'<div class="lgs-sum">'+row('Course',c.name)+row('Date',rd?fmtLong(rd):'')+row('Format',F.n||'')+row('Durée',c.weeks+' semaines')+row('Séances',(c.sessions||8)+' par semaine')+'</div>')+
-    '<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>'+
+    (hand?'':'<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>')+
     '<button class="lnk" data-act="editpending" style="margin:0 0 6px;color:var(--t2)">Modifier ma course</button>'+
     '<button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div></div>';
-  if(cfg&&!cfg.err&&cfg.googleClientId)setTimeout(acctRenderBtn,60);
+  if(!hand&&cfg&&!cfg.err&&cfg.googleClientId)setTimeout(acctRenderBtn,60);
+}
+/* Dans le navigateur d'Instagram (ou d'une autre appli) : Google y bloque souvent la connexion, et l'app ne peut pas s'y installer.
+   On fait donc passer la personne dans Safari / Chrome AVEC son plan (lien ?plan=…, voir planUnpack) : elle n'a rien à refaire.
+   « Continuer dans Instagram » garde l'ancien écran (bouton Google), pour qui y tient. */
+function planHandoffLink(){
+  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'';
+  return appLink()+(VISIT||pk?'?':'')+(VISIT?'visiteur':'')+(VISIT&&pk?'&':'')+(pk?'plan='+pk:'');
+}
+function handoffHtml(app,c){
+  var ios=isIOS(),br=ios?'Safari':'Chrome',meta=app==='Instagram'||app==='Facebook'||app==='Messenger',nm=app==='app'?'Cette appli':app;
+  var how=ios?(meta?'Touche <b>•••</b> en haut à droite, puis <b>«&nbsp;Ouvrir dans le navigateur externe&nbsp;»</b>':'Touche <b>•••</b> ou le bouton de partage, puis <b>«&nbsp;Ouvrir dans Safari&nbsp;»</b>')
+             :'touche <b>⋮</b> en haut à droite, puis <b>«&nbsp;Ouvrir dans Chrome&nbsp;»</b>';
+  return '<div class="g-cta g-hand"><div class="g-ctal">Ouvre ton plan dans '+br+'</div>'+
+    '<p class="g-hand-p">'+esc(nm)+' ne permet ni de créer ton compte ni d’installer l’app. <b>Ton plan te suit</b> : tu n’as rien à refaire.</p>'+
+    '<ol class="inst-st">'+(ios?'<li>'+how+'</li>':'<li>Touche <b>Ouvrir dans Chrome</b></li>')+'<li>Crée ton compte avec Google : tes '+c.weeks+' semaines s’affichent</li></ol>'+
+    '<div class="g-hand-b">'+(ios?'':'<button class="btn pri" data-act="inappopen">Ouvrir dans Chrome</button>')+'<button class="btn'+(ios?' pri':'')+'" data-act="inappcopy">Copier le lien de mon plan</button></div>'+
+    '<p class="g-fine">'+(ios?'Ou colle ce lien dans Safari : ton plan s’ouvre directement.':'Sinon, '+how+'.')+'</p></div>'+
+    '<button class="lnk" data-act="stayin" style="margin:0 0 16px;color:var(--t3)">Continuer dans '+esc(nm)+'</button>';
 }
 /* Aperçu de la première semaine du plan, calculé au chargement à partir de la course en attente (voir loadRaceCfg) :
    la personne voit ce qu'elle obtient au moment où on lui demande de créer son compte. Toutes les séances de la semaine 1 ;

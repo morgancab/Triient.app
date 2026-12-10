@@ -1058,6 +1058,15 @@ button:focus-visible{outline-color:var(--brand)}
 .inst .btns{margin-top:12px}
 .inst-st{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:20px;color:#d3d2ca}
 .inst-st li{margin:4px 0}
+/* Instagram : passer dans Safari / Chrome avec son plan (écran « Ton plan est prêt ») */
+.g-hand .inst-st{margin:0 0 14px}
+.g-hand-p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--t2)}
+.g-hand-p b{color:var(--t1);font-weight:600}
+.g-hand-b{display:grid;gap:10px}
+/* Grand écran d'installation après la création du plan : étapes numérotées */
+.ist-w .eyebrow{margin:0 0 4px}
+.ist-w .mi{position:relative}
+.ist-n{position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:var(--brand,#D7FF3A);color:var(--ink,#000);font:700 11px/18px var(--font,inherit);font-style:normal;text-align:center}
 .inst-st svg{display:inline-block;vertical-align:-3px;margin:0 2px}
 .wl .inst{margin:16px 0;text-align:left}
 .wl .inst-st li{display:list-item;padding:0}
@@ -1165,6 +1174,37 @@ function fmtClass(c){
   if(c.format!=='custom')return FORMATS[c.format]?c.format:'full';
   return c.bikeM<30000?'sprint':c.bikeM<65000?'olympic':c.bikeM<135000?'half':'full';
 }
+/* ---------- Plan transmis par un lien (?plan=…) ----------
+   Dans le navigateur d'Instagram (ou d'une autre appli), on ne peut ni créer son compte Google ni installer l'app. Le plan rempli là-bas
+   part donc dans le lien à rouvrir dans Safari / Chrome (« Copier le lien de mon plan », menu « Ouvrir dans le navigateur externe ») :
+   à l'arrivée, il devient le plan en attente et la personne retombe directement sur « Ton plan est prêt », sans rien refaire.
+   Seulement des champs de course vérifiés ; ignoré si cet appareil a déjà un plan ou un compte. Le paramètre est retiré de l'adresse. */
+var PLAN_KEYS={sessions:'n',name:'s',city:'s',date:'d',format:'f',swimM:'n',bikeM:'n',runM:'n',bikeUp:'n',runUp:'n',start:'d',weeks:'n',level:'n',peak:'n'};
+function planPack(c){
+  var o={},k;for(k in PLAN_KEYS)if(c&&c[k]!=null&&c[k]!=='')o[k]=c[k];
+  try{return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}catch(e){return '';}
+}
+function planUnpack(t){
+  var o,c={},k,v,ty;
+  try{o=JSON.parse(decodeURIComponent(escape(atob(String(t).replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){return null;}
+  if(!o||typeof o!=='object')return null;
+  for(k in PLAN_KEYS){v=o[k];if(v==null)continue;ty=PLAN_KEYS[k];
+    if(ty==='n'){v=Number(v);if(!isFinite(v)||v<0||v>1e6)return null;}
+    else if(ty==='d'){if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;}
+    else if(ty==='f'){if(!Object.prototype.hasOwnProperty.call(FORMATS,v))return null;}
+    else v=String(v).slice(0,120);
+    c[k]=v;}
+  if(!c.date||!c.start||!c.format||!(c.weeks>=1&&c.weeks<=60)||!(c.swimM>0&&c.bikeM>0&&c.runM>0)||c.start>c.date)return null;
+  c.id='c'+Date.now().toString(36);if(!c.name)c.name='Ma course';if(c.city==null)c.city='';
+  return c;
+}
+(function(){
+  var m=/[?&]plan=([A-Za-z0-9_-]{20,3000})/.exec(location.search||'');if(!m)return;
+  var c=planUnpack(m[1]);
+  try{var s=JSON.parse(localStorage.getItem(KEY))||{};s.ui=s.ui||{};
+    if(c&&!(s.race&&s.race.date)&&!s.ui.acct){s.ui.pendingRace=c;s.ui.guest=1;s.ui.planLink=1;localStorage.setItem(KEY,JSON.stringify(s));}}catch(e){}
+  try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])plan=[^&#]*&?/,'$1').replace(/[?&]$/,'')+location.hash);}catch(e){}
+})();
 function loadRaceCfg(){
   var s=null;try{s=JSON.parse(localStorage.getItem(KEY));}catch(e){}
   if(s&&s.race&&s.race.date&&s.race.start)return {cfg:s.race,fresh:false};
@@ -1227,6 +1267,7 @@ var ICONS={
   check:'<path d="M20 6 9 17l-5-5"/>',
   gear:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
   share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  plussq:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
   bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
@@ -2149,6 +2190,7 @@ function openSheetByKey(k){
   else if(n==='assoc')openPickSess(v);
   else if(n==='link')openPickAct(v);
   else if(n==='usr')openAdmUser(v);
+  else if(n==='installer')openInstallStep(true);   // aperçu du grand écran d'installation (mode test)
 }
 function onRoute(){
   var r=parseRoute(),w=parseInt(r.p.w,10),s=r.p.s||null;
@@ -3051,14 +3093,35 @@ function renderLoginStep(){
   try{document.body.classList.add('setup');}catch(e){}
   vw.className='';gateShown=true;
   var btn=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Impossible de joindre le serveur. Vérifie ta connexion.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" style="display:flex;justify-content:center;width:100%"></div></div>';
-  var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';};
+  var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';},app=inAppName(),hand=!!app&&!state.ui.stayIn;
+  // dans Instagram : l'adresse porte le plan, pour que « Ouvrir dans le navigateur externe » l'emporte aussi
+  if(hand){trackDay('inapp_view',app.toLowerCase()+':connexion');try{history.replaceState(null,'',planHandoffLink()+location.hash);}catch(e){}}
   vw.innerHTML='<div class="gate" style="padding-top:calc(var(--sat) + 40px)"><div class="g-body" style="margin-top:0">'+
-    inAppHtml('connexion')+'<div class="g-slogan" style="margin:0">Dernière étape</div><h1 class="g-t" style="margin-top:10px">Ton plan<br>est prêt</h1>'+
+    (hand?'':inAppHtml('connexion'))+'<div class="g-slogan" style="margin:0">'+(state.ui.planLink?'Ton plan t’a suivi':'Dernière étape')+'</div><h1 class="g-t" style="margin-top:10px">Ton plan<br>est prêt</h1>'+
+    (hand?handoffHtml(app,c):'')+
     (lgsWeek(c)||'<div class="lgs-sum">'+row('Course',c.name)+row('Date',rd?fmtLong(rd):'')+row('Format',F.n||'')+row('Durée',c.weeks+' semaines')+row('Séances',(c.sessions||8)+' par semaine')+'</div>')+
-    '<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>'+
+    (hand?'':'<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>')+
     '<button class="lnk" data-act="editpending" style="margin:0 0 6px;color:var(--t2)">Modifier ma course</button>'+
     '<button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div></div>';
-  if(cfg&&!cfg.err&&cfg.googleClientId)setTimeout(acctRenderBtn,60);
+  if(!hand&&cfg&&!cfg.err&&cfg.googleClientId)setTimeout(acctRenderBtn,60);
+}
+/* Dans le navigateur d'Instagram (ou d'une autre appli) : Google y bloque souvent la connexion, et l'app ne peut pas s'y installer.
+   On fait donc passer la personne dans Safari / Chrome AVEC son plan (lien ?plan=…, voir planUnpack) : elle n'a rien à refaire.
+   « Continuer dans Instagram » garde l'ancien écran (bouton Google), pour qui y tient. */
+function planHandoffLink(){
+  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'';
+  return appLink()+(VISIT||pk?'?':'')+(VISIT?'visiteur':'')+(VISIT&&pk?'&':'')+(pk?'plan='+pk:'');
+}
+function handoffHtml(app,c){
+  var ios=isIOS(),br=ios?'Safari':'Chrome',meta=app==='Instagram'||app==='Facebook'||app==='Messenger',nm=app==='app'?'Cette appli':app;
+  var how=ios?(meta?'Touche <b>•••</b> en haut à droite, puis <b>«&nbsp;Ouvrir dans le navigateur externe&nbsp;»</b>':'Touche <b>•••</b> ou le bouton de partage, puis <b>«&nbsp;Ouvrir dans Safari&nbsp;»</b>')
+             :'touche <b>⋮</b> en haut à droite, puis <b>«&nbsp;Ouvrir dans Chrome&nbsp;»</b>';
+  return '<div class="g-cta g-hand"><div class="g-ctal">Ouvre ton plan dans '+br+'</div>'+
+    '<p class="g-hand-p">'+esc(nm)+' ne permet ni de créer ton compte ni d’installer l’app. <b>Ton plan te suit</b> : tu n’as rien à refaire.</p>'+
+    '<ol class="inst-st">'+(ios?'<li>'+how+'</li>':'<li>Touche <b>Ouvrir dans Chrome</b></li>')+'<li>Crée ton compte avec Google : tes '+c.weeks+' semaines s’affichent</li></ol>'+
+    '<div class="g-hand-b">'+(ios?'':'<button class="btn pri" data-act="inappopen">Ouvrir dans Chrome</button>')+'<button class="btn'+(ios?' pri':'')+'" data-act="inappcopy">Copier le lien de mon plan</button></div>'+
+    '<p class="g-fine">'+(ios?'Ou colle ce lien dans Safari : ton plan s’ouvre directement.':'Sinon, '+how+'.')+'</p></div>'+
+    '<button class="lnk" data-act="stayin" style="margin:0 0 16px;color:var(--t3)">Continuer dans '+esc(nm)+'</button>';
 }
 /* Aperçu de la première semaine du plan, calculé au chargement à partir de la course en attente (voir loadRaceCfg) :
    la personne voit ce qu'elle obtient au moment où on lui demande de créer son compte. Toutes les séances de la semaine 1 ;
@@ -3587,13 +3650,13 @@ function inAppHtml(where){
     '<button class="inapp-cp" data-act="inappcopy">'+(ios?'Ou copie le lien et colle-le dans Safari':'Copier le lien')+'</button></div></div>'+arrow+'</section>';
 }
 function inAppOpen(){
-  var u=appLink();
+  var u=planHandoffLink();
   track('inapp_action','chrome');
   location.href='intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';
 }
 function inAppCopy(){
   track('inapp_action','copy');
-  var u=appLink(),ok=function(){toast(isIOS()?'Lien copié : colle-le dans Safari':'Lien copié : colle-le dans Chrome');};
+  var u=planHandoffLink(),pl=/[?&]plan=/.test(u),ok=function(){toast((pl?'Lien de ton plan copié':'Lien copié')+(isIOS()?' : colle-le dans Safari':' : colle-le dans Chrome'));};
   var old=function(){
     try{var t=document.createElement('textarea');t.value=u;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();t.setSelectionRange(0,u.length);
       var r=document.execCommand('copy');document.body.removeChild(t);if(r){ok();return;}}catch(e){}
@@ -3629,6 +3692,29 @@ function instHtml(where){
       '<li>Touche le menu <b>⋮</b> de ton navigateur</li><li>Choisis <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b></li>')+'</ol>'+
     (later?'<div class="btns">'+later+'</div>':'');
   return '<section class="card inst"><div class="inst-h">'+ic('share',20)+'<b>Installe Triient sur ton téléphone</b></div>'+why+body+'</section>';
+}
+/* ---------- Grand écran d'installation, juste après la création du plan ----------
+   Les personnes qui installent l'app sont celles qui reviennent : on le propose en premier, en grand, avant la présentation.
+   Une seule fois (state.ui.instStep) ; « Plus tard » compte comme un refus de la carte (voir instLater) puis ouvre la présentation.
+   preview : aperçu en mode test (#dash?s=installer), même sur un appareil où l'installation ne serait pas proposée. */
+function firstRun(){if(!state.ui.instStep&&instWay()&&instDue())openInstallStep();else openWelcome();}
+function openInstallStep(preview){
+  var k=instWay()||(preview?(isAndroid()?'android':'ios'):'');
+  if(!k){openWelcome();return;}
+  if(!preview){state.ui.instStep=1;save0();}
+  trackDay('install_card_view','etape:'+k);
+  var st=function(n,icn,t,s){return '<li><span class="mi">'+ic(icn,21)+'<i class="ist-n">'+n+'</i></span><div><b>'+t+'</b><span>'+s+'</span></div></li>';};
+  var steps=k==='prompt'?'':k==='ios'?
+    st(1,'share','Touche Partager','En bas de Safari, ou dans le menu •••')+st(2,'plussq','Choisis « Sur l’écran d’accueil »','Fais défiler la liste si besoin')+st(3,'check','Touche Ajouter','Triient rejoint tes autres apps'):
+    st(1,'more','Touche le menu ⋮','En haut à droite du navigateur')+st(2,'plussq','Choisis « Installer l’application »','ou « Ajouter à l’écran d’accueil »')+st(3,'check','Confirme','Triient rejoint tes autres apps');
+  var sh=document.getElementById('sheet');
+  sh.innerHTML='<div class="wl ist-w"><div class="logo">'+ic('home',36).replace('<svg','<svg style="color:#f5f4ef"')+'</div><div class="eyebrow">Dernière étape</div><h2>Installe Triient sur ton téléphone</h2>'+
+    '<p class="lead">Ton plan s’ouvre en un geste depuis l’écran d’accueil, en plein écran, même sans connexion. C’est comme ça qu’on le suit vraiment.</p>'+
+    (steps?'<ul>'+steps+'</ul>':'')+
+    (k==='prompt'?'<button class="btn pri" data-act="doinstall" data-v="etape">Installer l’app</button>':'<button class="btn pri" data-act="instfait">C’est fait</button>')+
+    '<button class="btn" data-act="instplustard" style="margin-top:10px">Plus tard</button>'+
+    (k==='ios'?'<p class="small muted" style="margin:14px 0 0">Ouvre ensuite Triient depuis ton écran d’accueil et reconnecte-toi avec Google : ton plan t’attend.</p>':'')+'</div>';
+  sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }
 function instLater(silent){
   var l=state.ui.instLater||{n:0};l.n++;l.until=isoDate(addDays(today(),INST_LATER_DAYS));state.ui.instLater=l;save();
@@ -4674,7 +4760,7 @@ function admAnalytics(D,E,days,now){
     var fz=[['Proposition vue',iv],['« Installer l’app » touché',ic_],['Installation acceptée',ia]],t0=Math.max(iv,1);
     h+=card('Installation de l’app',days+' jours',
       '<div class="adm-g" style="margin-top:0">'+tile(n?admPct(inst,n)+' %':'–','Comptes avec l’app installée',n?inst+' sur '+n:'')+tile(t('appinstalled'),'Installations signalées','Android et ordinateur : l’iPhone ne le signale pas')+
-        tile(t('inapp_view'),'Arrivées dans une autre appli','Instagram, Facebook… : ni connexion ni installation possibles')+tile(t('inapp_action'),'Lien rouvert ou copié','depuis le bandeau')+'</div>'+
+        tile(t('inapp_view'),'Arrivées dans une autre appli','Instagram, Facebook… : ni connexion ni installation possibles')+tile(t('inapp_action'),'Lien rouvert ou copié','depuis le bandeau')+tile(t('plan_link'),'Plans arrivés dans le navigateur','créés dans Instagram, rouverts dans Safari ou Chrome avec le lien')+'</div>'+
       '<div class="eyebrow" style="margin:16px 0 8px">Proposition d’installation</div>'+
       fz.map(function(st,i){var prev=i?fz[i-1][1]:0;return prRow(st[0],st[1]+(i&&prev?' · '+admPct(st[1],prev)+' %':''),Math.round(st[1]/t0*100));}).join('')+
       admRows([['« Plus tard »',t('install_later')],['Refusée dans la fenêtre du navigateur',t('install_dismissed')]],0)+
@@ -4838,6 +4924,9 @@ document.addEventListener('click',function(e){
   }
   else if(a==='doinstall')doInstall(d.v);
   else if(a==='instlater')instLater(false);
+  else if(a==='instfait'){track('install_click','etape:fait');openWelcome();}
+  else if(a==='instplustard'){track('install_later','etape');instLater(true);openWelcome();}
+  else if(a==='stayin'){state.ui.stayIn=1;save0();render(false);}
   else if(a==='inappcopy')inAppCopy();
   else if(a==='inappopen')inAppOpen();
   else if(a==='shareapp')shareApp();
@@ -5136,7 +5225,7 @@ function openWelcome(){
     '<ul><li><span class="mi">'+ic('week',21)+'</span><div><b>Un plan précis, jour par jour</b><span>Zones, allures et conseils pour chaque séance de natation, vélo et course.</span></div></li>'+
     '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre Garmin (facultatif).</span></div></li>'+
     '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu connectes Garmin.</span></div></li></ul>'+
-    instHtml('bienvenue')+
+    (state.ui.instStep?'':instHtml('bienvenue'))+
     '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked?'':'<button class="btn" data-act="welcomegarmin">J’ai une montre Garmin</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
   sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }
@@ -6172,11 +6261,12 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}
   if(!state.ui.seen){state.ui.seen=1;save();track('install');}
+  if(state.ui.planLink===1){state.ui.planLink=2;save0();track('plan_link','recu');}   // plan arrivé d'Instagram par le lien
   srcOf();   // source retenue dès la première visite (le site d'où l'on vient n'est connu qu'à l'arrivée)
   var td=isoDate(today());if(state.ui.lastOpen!==td){state.ui.lastOpen=td;save();track('open');}
   loadPubCfg();
@@ -6190,7 +6280,7 @@ if(!SETUP){
   if(state.ui.flash){var fl=state.ui.flash;delete state.ui.flash;save0();setTimeout(function(){toast(fl);},300);}   // message laissé avant un rechargement
   if(state.ui.welcomed===undefined){
     if(state.sv.url||Object.keys(state.done).length)state.ui.welcomed=true;
-    else setTimeout(openWelcome,350);
+    else setTimeout(firstRun,350);
   }
   (function(){
     syncActs(true);

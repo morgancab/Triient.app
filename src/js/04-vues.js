@@ -56,6 +56,7 @@ function openSheetByKey(k){
   else if(n==='assoc')openPickSess(v);
   else if(n==='link')openPickAct(v);
   else if(n==='usr')openAdmUser(v);
+  else if(n==='installer')openInstallStep(true);   // aperçu du grand écran d'installation (mode test)
 }
 function onRoute(){
   var r=parseRoute(),w=parseInt(r.p.w,10),s=r.p.s||null;

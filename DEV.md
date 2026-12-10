@@ -132,6 +132,29 @@ Veille de course :                  ?profil=embrun&today=2027-06-26#week
 Réglages ouverts, sur ordinateur :  ?profil=embrun&appareil=ordi-chrome#dash?s=settings
 ```
 
+## Voir le passage Instagram → Safari et le grand écran d'installation
+
+**1. « Ton plan est prêt » vu depuis Instagram**
+
+1. Ouvre `http://localhost:8080/?visiteur&appareil=instagram-iphone`. Pour Android, remplace par `appareil=facebook-android`.
+2. Touche **Créer mon plan**, puis remplis ta course jusqu'à **Créer mon plan**.
+3. L'écran « Ton plan est prêt » propose **Ouvre ton plan dans Safari** et **Copier le lien de mon plan**, sans bouton Google.
+
+**2. Le plan qui arrive dans Safari**
+
+1. Touche **Copier le lien de mon plan**.
+2. Colle le lien dans une **nouvelle fenêtre de navigation privée**, qui fait office de Safari vierge.
+3. L'écran affiche « Ton plan t'a suivi » avec le bouton Google, sans rien avoir à refaire.
+
+Le lien garde `?visiteur` en local : ton vrai plan n'est pas touché.
+
+**3. Le grand écran d'installation (juste après la création du plan)**
+
+- **Parcours complet** : `http://localhost:8080/?profil=nouveau&reset=1&appareil=iphone-safari`, puis crée un plan. L'écran s'ouvre avant la présentation.
+- **Aperçu direct** : `http://localhost:8080/?profil=nouveau&appareil=iphone-safari#dash?s=installer`. Avec `appareil=android-chrome` ou `android-firefox`, tu vois la version Android.
+
+Il ne s'affiche qu'une fois par profil. Pour le revoir dans le parcours complet, garde `reset=1`.
+
 ## Changer d'écran depuis un profil de test
 
 Dans le bandeau orange de `http://localhost:8080/?profil=sprint#dash`, la liste **Cet écran** propose tous les appareils. Choisis-en un : l'app s'affiche à sa taille, et l'adresse le garde.

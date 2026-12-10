@@ -59,6 +59,9 @@ document.addEventListener('click',function(e){
   }
   else if(a==='doinstall')doInstall(d.v);
   else if(a==='instlater')instLater(false);
+  else if(a==='instfait'){track('install_click','etape:fait');openWelcome();}
+  else if(a==='instplustard'){track('install_later','etape');instLater(true);openWelcome();}
+  else if(a==='stayin'){state.ui.stayIn=1;save0();render(false);}
   else if(a==='inappcopy')inAppCopy();
   else if(a==='inappopen')inAppOpen();
   else if(a==='shareapp')shareApp();
@@ -357,7 +360,7 @@ function openWelcome(){
     '<ul><li><span class="mi">'+ic('week',21)+'</span><div><b>Un plan précis, jour par jour</b><span>Zones, allures et conseils pour chaque séance de natation, vélo et course.</span></div></li>'+
     '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre Garmin (facultatif).</span></div></li>'+
     '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu connectes Garmin.</span></div></li></ul>'+
-    instHtml('bienvenue')+
+    (state.ui.instStep?'':instHtml('bienvenue'))+
     '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked?'':'<button class="btn" data-act="welcomegarmin">J’ai une montre Garmin</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
   sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }

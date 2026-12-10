@@ -39,13 +39,13 @@ function inAppHtml(where){
     '<button class="inapp-cp" data-act="inappcopy">'+(ios?'Ou copie le lien et colle-le dans Safari':'Copier le lien')+'</button></div></div>'+arrow+'</section>';
 }
 function inAppOpen(){
-  var u=appLink();
+  var u=planHandoffLink();
   track('inapp_action','chrome');
   location.href='intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';
 }
 function inAppCopy(){
   track('inapp_action','copy');
-  var u=appLink(),ok=function(){toast(isIOS()?'Lien copié : colle-le dans Safari':'Lien copié : colle-le dans Chrome');};
+  var u=planHandoffLink(),pl=/[?&]plan=/.test(u),ok=function(){toast((pl?'Lien de ton plan copié':'Lien copié')+(isIOS()?' : colle-le dans Safari':' : colle-le dans Chrome'));};
   var old=function(){
     try{var t=document.createElement('textarea');t.value=u;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();t.setSelectionRange(0,u.length);
       var r=document.execCommand('copy');document.body.removeChild(t);if(r){ok();return;}}catch(e){}
@@ -81,6 +81,29 @@ function instHtml(where){
       '<li>Touche le menu <b>⋮</b> de ton navigateur</li><li>Choisis <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b></li>')+'</ol>'+
     (later?'<div class="btns">'+later+'</div>':'');
   return '<section class="card inst"><div class="inst-h">'+ic('share',20)+'<b>Installe Triient sur ton téléphone</b></div>'+why+body+'</section>';
+}
+/* ---------- Grand écran d'installation, juste après la création du plan ----------
+   Les personnes qui installent l'app sont celles qui reviennent : on le propose en premier, en grand, avant la présentation.
+   Une seule fois (state.ui.instStep) ; « Plus tard » compte comme un refus de la carte (voir instLater) puis ouvre la présentation.
+   preview : aperçu en mode test (#dash?s=installer), même sur un appareil où l'installation ne serait pas proposée. */
+function firstRun(){if(!state.ui.instStep&&instWay()&&instDue())openInstallStep();else openWelcome();}
+function openInstallStep(preview){
+  var k=instWay()||(preview?(isAndroid()?'android':'ios'):'');
+  if(!k){openWelcome();return;}
+  if(!preview){state.ui.instStep=1;save0();}
+  trackDay('install_card_view','etape:'+k);
+  var st=function(n,icn,t,s){return '<li><span class="mi">'+ic(icn,21)+'<i class="ist-n">'+n+'</i></span><div><b>'+t+'</b><span>'+s+'</span></div></li>';};
+  var steps=k==='prompt'?'':k==='ios'?
+    st(1,'share','Touche Partager','En bas de Safari, ou dans le menu •••')+st(2,'plussq','Choisis « Sur l’écran d’accueil »','Fais défiler la liste si besoin')+st(3,'check','Touche Ajouter','Triient rejoint tes autres apps'):
+    st(1,'more','Touche le menu ⋮','En haut à droite du navigateur')+st(2,'plussq','Choisis « Installer l’application »','ou « Ajouter à l’écran d’accueil »')+st(3,'check','Confirme','Triient rejoint tes autres apps');
+  var sh=document.getElementById('sheet');
+  sh.innerHTML='<div class="wl ist-w"><div class="logo">'+ic('home',36).replace('<svg','<svg style="color:#f5f4ef"')+'</div><div class="eyebrow">Dernière étape</div><h2>Installe Triient sur ton téléphone</h2>'+
+    '<p class="lead">Ton plan s’ouvre en un geste depuis l’écran d’accueil, en plein écran, même sans connexion. C’est comme ça qu’on le suit vraiment.</p>'+
+    (steps?'<ul>'+steps+'</ul>':'')+
+    (k==='prompt'?'<button class="btn pri" data-act="doinstall" data-v="etape">Installer l’app</button>':'<button class="btn pri" data-act="instfait">C’est fait</button>')+
+    '<button class="btn" data-act="instplustard" style="margin-top:10px">Plus tard</button>'+
+    (k==='ios'?'<p class="small muted" style="margin:14px 0 0">Ouvre ensuite Triient depuis ton écran d’accueil et reconnecte-toi avec Google : ton plan t’attend.</p>':'')+'</div>';
+  sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }
 function instLater(silent){
   var l=state.ui.instLater||{n:0};l.n++;l.until=isoDate(addDays(today(),INST_LATER_DAYS));state.ui.instLater=l;save();
