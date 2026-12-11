@@ -242,8 +242,8 @@ function sportProgressCard(){
 function garminTip(){
   if(state.ui.hideGTip)return '';
   return '<section class="card gtip"><div class="row" style="align-items:flex-start;gap:12px"><span class="gi">'+ic('check',18)+'</span><div style="flex:1;min-width:0"><b>Séance faite ? Touche son rond</b>'+
-    '<p class="small muted" style="margin:3px 0 0;line-height:1.45">Ta progression se met à jour. Avec une montre Garmin, c’est automatique.</p>'+
-    '<div class="row" style="gap:16px;margin-top:8px"><button class="lnk" data-act="garminwiz" style="margin:0">Connecter Garmin</button><button class="lnk" data-act="hidegtip" style="margin:0;color:var(--t3)">Masquer</button></div></div></div></section>';
+    '<p class="small muted" style="margin:3px 0 0;line-height:1.45">Ta progression se met à jour.'+((watchOf()||[])[0]==='none'?'':' Avec une montre reliée (Garmin, Coros, Suunto, Polar, Apple Watch…), c’est automatique.')+'</p>'+
+    '<div class="row" style="gap:16px;margin-top:8px">'+((watchOf()||[])[0]==='none'?'':'<button class="lnk" data-act="garminwiz" style="margin:0">'+(watchBrand()?'Connecter ma '+esc(watchBrand()[1]):'Connecter ma montre')+'</button>')+'<button class="lnk" data-act="hidegtip" style="margin:0;color:var(--t3)">Masquer</button></div></div></div></section>';
 }
 function vData(){
   var all=dataActs(),sv=state.sv,linked=!!(sv.url&&sv.key);
@@ -521,7 +521,7 @@ function openAllActs(){
   var acts=((state.sv.acts)||[]).slice().sort(function(x,y){return y.s>x.s?1:-1;}),tot={swim:[0,0,0],bike:[0,0,0],run:[0,0,0],str:[0,0,0]};
   acts.forEach(function(a){var k=actSport(a);if(k){tot[k][0]++;tot[k][1]+=a.d;tot[k][2]+=a.m;}});
   var b='';
-  if(!acts.length)b='<p class="muted">Aucune activité reçue pour l’instant. Vérifie que Garmin est bien connecté dans intervals.icu, puis touche « Synchroniser maintenant ».</p>';
+  if(!acts.length)b='<p class="muted">Aucune activité reçue pour l’instant. Vérifie que ta montre est bien reliée à intervals.icu, puis touche « Synchroniser maintenant ».</p>';
   else{
     b+='<div class="card" style="background:var(--card2);margin:0 0 14px">';
     [['swim','Natation'],['bike','Vélo'],['run','Course à pied'],['str','Renforcement']].forEach(function(r){
@@ -574,7 +574,7 @@ function syncActs(force,loud){
 }
 function svSettings(){
   var sv=state.sv;
-  return '<h4>Garmin (synchronisation automatique)</h4><p>Garmin Connect envoie tes activités à <b>intervals.icu</b> (gratuit) ; l’app les lit et coche tes séances toute seule. Crée un compte sur intervals.icu, connecte-y Garmin, puis copie ta <b>clé API</b> (Réglages → Developer Settings → API Key) dans le champ ci-dessous. Ta clé est enregistrée sur ton téléphone et, chiffrée, dans ton compte, pour que tu n’aies pas à la recoller ailleurs.</p>'+
+  return '<h4>Ta montre (synchronisation automatique)</h4><p>Ta montre (Garmin, Coros, Suunto, Polar, Wahoo, ou Apple Watch avec l’app HealthFit) envoie tes activités à <b>intervals.icu</b> (gratuit) ; l’app les lit et coche tes séances toute seule. Crée un compte sur intervals.icu, connecte-y ta montre, puis copie ta <b>clé API</b> (Réglages → Developer Settings → API Key) dans le champ ci-dessous. Ta clé est enregistrée sur ton téléphone et, chiffrée, dans ton compte, pour que tu n’aies pas à la recoller ailleurs.</p>'+
     '<label class="inp wide"><span>Adresse du serveur<small>laisse vide : serveur par défaut</small></span><input id="sv-url" name="triient-server-url" autocomplete="off" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://triient.….workers.dev" value="'+esc(sv.url||'')+'"></label>'+
     '<label class="inp wide"><span>Clé d’accès</span><input id="sv-key" type="text" name="triient-app-key" autocomplete="off" data-lpignore="true" style="-webkit-text-security:disc;text-security:disc" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(sv.key||'')+'"></label>'+
     '<button class="btn pri" data-act="svresync">Tester et resynchroniser</button>'+

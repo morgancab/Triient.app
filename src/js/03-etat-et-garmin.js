@@ -71,7 +71,7 @@ function doneM(s){var a=LK.s2a[s.id];return a?a.m:s.m;}
 function actBlock(s){
   if(s.sp==='rest'||s.sp==='race')return '';
   var a=LK.s2a[s.id],sv=state.sv||{};
-  if(a)return '<div class="act"><b>Activité Garmin</b><div class="an">'+esc(a.n)+'</div><div class="small muted">'+esc(actDate(a)+' · '+actLine(a))+'</div><button class="btn" style="margin:10px 0 8px" data-act="actdetail" data-aid="'+esc(a.id)+'">Voir le détail de l’activité</button><div class="btns"><button class="btn" data-act="pickact" data-sid="'+s.id+'">Changer</button><button class="btn" data-act="unlink" data-aid="'+esc(a.id)+'">Dissocier</button></div></div>';
+  if(a)return '<div class="act"><b>Activité de ta montre</b><div class="an">'+esc(a.n)+'</div><div class="small muted">'+esc(actDate(a)+' · '+actLine(a))+'</div><button class="btn" style="margin:10px 0 8px" data-act="actdetail" data-aid="'+esc(a.id)+'">Voir le détail de l’activité</button><div class="btns"><button class="btn" data-act="pickact" data-sid="'+s.id+'">Changer</button><button class="btn" data-act="unlink" data-aid="'+esc(a.id)+'">Dissocier</button></div></div>';
   if(sv.url&&sv.key)return '<div class="act"><b>Activité réalisée</b><div class="small muted">Aucune activité associée'+(state.done[s.id]?' (cochée à la main)':'')+'.</div><button class="btn" style="margin:10px 0 0" data-act="pickact" data-sid="'+s.id+'">Associer une activité Garmin</button></div>';
   return '';
 }

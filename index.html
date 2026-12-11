@@ -750,6 +750,15 @@ h1{font-size:32px;letter-spacing:-.035em}
 .wzs{display:flex;gap:6px;justify-content:center;margin:0 0 16px}
 .wzs i{width:30px;height:5px;border-radius:3px;background:rgba(255,255,255,.14)}
 .wzs i.d{background:#30d158}.wzs i.c{background:var(--t1)}
+/* traits d'étape touchables (zone de toucher agrandie) et passage d'une étape à l'autre en glissant */
+.wzs i[data-act]{position:relative;cursor:pointer}
+.wzs i[data-act]:after{content:'';position:absolute;inset:-14px -3px}
+.wzwrap{touch-action:pan-y}
+.wzwrap.wz-next{animation:wzIn .22s ease-out}
+.wzwrap.wz-prev{animation:wzBack .22s ease-out}
+@keyframes wzIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes wzBack{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wzwrap.wz-next,.wzwrap.wz-prev{animation:none}}
 .wzbox{background:var(--card3);border-radius:16px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;color:var(--t2)}
 .wzbox b{display:block;color:var(--t1);margin-bottom:2px;font-size:14.5px}
 .wzl{margin:0 0 14px;padding:0;list-style:none;counter-reset:s}
@@ -1058,6 +1067,10 @@ button:focus-visible{outline-color:var(--brand)}
 .inst .btns{margin-top:12px}
 .inst-st{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:20px;color:#d3d2ca}
 .inst-st li{margin:4px 0}
+/* Montre : choix de la marque (création du plan, assistant de connexion) */
+.wgrid{display:flex;flex-wrap:wrap;gap:8px}
+.wchip{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--card2);color:var(--t1);font:inherit;font-size:14px;font-weight:600}
+.wchip[aria-pressed=true]{background:var(--brand,#D7FF3A);color:var(--ink,#000)}
 /* Instagram : passer dans Safari / Chrome avec son plan (écran « Ton plan est prêt ») */
 .g-hand .inst-st{margin:0 0 14px}
 .g-hand-p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--t2)}
@@ -2101,7 +2114,7 @@ function doneM(s){var a=LK.s2a[s.id];return a?a.m:s.m;}
 function actBlock(s){
   if(s.sp==='rest'||s.sp==='race')return '';
   var a=LK.s2a[s.id],sv=state.sv||{};
-  if(a)return '<div class="act"><b>Activité Garmin</b><div class="an">'+esc(a.n)+'</div><div class="small muted">'+esc(actDate(a)+' · '+actLine(a))+'</div><button class="btn" style="margin:10px 0 8px" data-act="actdetail" data-aid="'+esc(a.id)+'">Voir le détail de l’activité</button><div class="btns"><button class="btn" data-act="pickact" data-sid="'+s.id+'">Changer</button><button class="btn" data-act="unlink" data-aid="'+esc(a.id)+'">Dissocier</button></div></div>';
+  if(a)return '<div class="act"><b>Activité de ta montre</b><div class="an">'+esc(a.n)+'</div><div class="small muted">'+esc(actDate(a)+' · '+actLine(a))+'</div><button class="btn" style="margin:10px 0 8px" data-act="actdetail" data-aid="'+esc(a.id)+'">Voir le détail de l’activité</button><div class="btns"><button class="btn" data-act="pickact" data-sid="'+s.id+'">Changer</button><button class="btn" data-act="unlink" data-aid="'+esc(a.id)+'">Dissocier</button></div></div>';
   if(sv.url&&sv.key)return '<div class="act"><b>Activité réalisée</b><div class="small muted">Aucune activité associée'+(state.done[s.id]?' (cochée à la main)':'')+'.</div><button class="btn" style="margin:10px 0 0" data-act="pickact" data-sid="'+s.id+'">Associer une activité Garmin</button></div>';
   return '';
 }
@@ -2253,7 +2266,7 @@ function todayHtml(st,cur){
 function homeActs(){
   var sv=state.sv,acts=(sv.acts||[]).filter(function(a){return actSport(a);}).sort(function(x,y){return y.s>x.s?1:-1;}).slice(0,2);
   var off=sv.err||sv.werr||sv.conn===false,h='<div class="sh"><h2>Dernières activités</h2><span class="sync-s'+(off?' off':'')+'"><i></i>'+(off?'Hors ligne':'Synchro '+ago(sv.t))+'</span></div>';
-  if(!acts.length)return h+'<section class="card"><p class="small muted" style="margin:0">Aucune activité pour l’instant. Elles apparaissent ici après chaque sortie synchronisée par Garmin.</p></section>';
+  if(!acts.length)return h+'<section class="card"><p class="small muted" style="margin:0">Aucune activité pour l’instant. Elles apparaissent ici après chaque sortie synchronisée par ta montre.</p></section>';
   h+='<section class="card" style="padding-bottom:8px">';
   acts.forEach(function(a){
     var sid=LK.a2s[a.id],s=sid&&SBY[sid],lab=dayIdx(a)<0?'Avant le plan':s?'→ '+sessLabel(s):sid===0?'Ignorée':'Non associée';
@@ -2298,7 +2311,7 @@ function vMore(){
       '<span class="mh-s">'+esc(fmtLong(RACE_DATE))+' · '+FMT.n+'</span>'+bar(pct(t.d,t.n))+
       '<span class="mh-f"><span>'+t.d+' / '+t.n+' séances</span><span class="mh-l">Voir mon plan de '+NW+' semaines'+ic('right',16)+'</span></span></button>'+
     grp('Mon entraînement',mrow('race','Mes courses',stepList().length?stepList().length+' course'+(stepList().length>1?'s':'')+' intermédiaire'+(stepList().length>1?'s':''):'Ajouter une course intermédiaire','steps','','red')+mrow('week','Vacances & blessures',injNow()?esc(injNow().label+' · '+awayDesc(injNow())):aw?aw+' période'+(aw>1?'s':'')+' enregistrée'+(aw>1?'s':''):'Vacances, week-end ou blessure : le plan s’adapte','awaylist','','green')+mrow('plan','Ajuster mon entraînement',CFG.vt||CFG.sc?'Réglage personnalisé · '+NSESS+' séances par semaine':'Séances et heures, sport par sport','vtopen','','blue')+mrow('swim','Matériel de natation',gearSummary(),'gearopen','','blue')+(lvOffered()?mrow('chart','Mon niveau',lvAny()?'Modifier mes temps de référence':'Estimer mes allures en 3 questions','level','','orange'):''))+
-    grp('L’app',mrow('gear','Réglages','Garmin, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
+    grp('L’app',mrow('gear','Réglages','Montre, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
     (acct()&&acct().admin?grp('Propriétaire',mrow('chart','Suivi de l’app','Utilisateurs, courses, progression','tab','data-tab="admin"','grey')):'')+
     '<div style="text-align:center;margin:6px 0 4px"><button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div>';
 }
@@ -2309,7 +2322,7 @@ function autoSummary(){
     if(dp.thr)ds.push('seuil course ≈ '+mmss(dp.thr)+' /km');
     if(bi)ds.push('vélo ≈ '+Math.round(bi)+' km/h');
     if(dp.css)ds.push('CSS natation ≈ '+mmss(dp.css)+' /100 m');
-    return ds.length?'<br><b>Calculé d’après ton questionnaire :</b> '+ds.join(' · ')+'.':' (Synchronise Garmin pour les calculer, ou remplis le questionnaire de niveau.)';
+    return ds.length?'<br><b>Calculé d’après ton questionnaire :</b> '+ds.join(' · ')+'.':' (Relie ta montre pour les calculer, ou remplis le questionnaire de niveau.)';
   }
   var hz=ap.hz,s='<br><b>Calculé aujourd’hui :</b> zone 2 = '+(hz[0]+1)+'–'+hz[1]+' bpm';
   if(ap.imRun)s+=' · allure '+(RL==='course'?'de course':RL+' course')+' ≈ '+mmss(ap.imRun)+' /km';
@@ -3002,47 +3015,104 @@ function cloudFoldHtml(){
    Garde-fous : jamais en ouverture de fichier (file://, la connexion Google y est impossible) ; si le serveur n'a pas de connexion Google configurée,
    l'app reste ouverte ; un utilisateur déjà connecté n'est jamais bloqué, même hors ligne (la session est locale). */
 var LOGIN_REQUIRED=true,gateShown=false,gateTracked=false;
-/* ---------- Assistant de connexion Garmin (via intervals.icu) ----------
-   Garmin n'ouvre pas son API aux petites applications : intervals.icu (gratuit) fait le lien. L'assistant guide en 3 étapes, valide la clé
-   immédiatement (nom du compte, nombre d'activités) et explique quoi faire quand rien n'arrive. Plus tard, l'étape 3 pourra devenir un bouton
-   « Se connecter avec intervals.icu » (OAuth) sans changer le reste. */
+/* Marques de montre : intervals.icu se relie à chacune (activités → séances cochées toutes seules). L'envoi des séances du plan sur la
+   montre ne marche qu'avec Garmin. La marque choisie (création du plan ou assistant) : state.ui.race.watch, enregistrée dans le compte.
+   [code, nom, app du téléphone qui synchronise la montre] */
+var WATCHES=[['garmin','Garmin','Garmin Connect'],['coros','Coros','COROS'],['suunto','Suunto','Suunto'],['polar','Polar','Polar Flow'],['wahoo','Wahoo','Wahoo'],['apple','Apple Watch','HealthFit'],['autre','Autre montre',''],['none','Pas de montre','']];
+function watchOf(){var w=(state.ui.race||{}).watch;return WATCHES.filter(function(x){return x[0]===w;})[0]||null;}
+function watchSet(k){var rc=state.ui.race=state.ui.race||{};if(rc.watch===k)return;rc.watch=k;save();track('watch_pick',k);}
+// marque connue et reliable (pas « autre » ni « pas de montre »)
+function watchBrand(){var w=watchOf();return w&&w[0]!=='autre'&&w[0]!=='none'?w:null;}
+// envoi des séances sur la montre : Garmin, ou marque inconnue (les comptes reliés avant ce choix étaient tous Garmin)
+// libellé du bouton : « Connecter ma Coros », ou « Connecter ma montre » si la marque n'est pas connue
+function watchCta(){var w=watchBrand();return w?'Connecter ma '+esc(w[1]):'Connecter ma montre';}
+function watchPush(){var w=watchOf();return !w||w[0]==='garmin';}
+function watchChips(act,cur,list){return '<div class="wgrid">'+list.map(function(x){return '<button class="wchip" data-act="'+act+'" data-v="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+esc(x[1])+'</button>';}).join('')+'</div>';}
+/* ---------- Assistant de connexion de la montre (via intervals.icu) ----------
+   Garmin, Coros, Suunto, Polar, Wahoo n'ouvrent pas leurs données aux petites applications : intervals.icu (gratuit) fait le lien
+   (Apple Watch : l'app HealthFit envoie les séances à intervals.icu). Étape 0 : la marque (si elle n'est pas déjà connue), puis 3 étapes :
+   compte intervals.icu, montre reliée à intervals.icu, clé API vérifiée tout de suite (nom du compte, nombre d'activités). */
 var wz={step:1,key:'',busy:false,err:'',res:null};
-function openWiz(step){wz={step:step||1,key:'',busy:false,err:'',res:null};trackOnce('wiz_start','u');renderWiz();}   // « u » : une fois par appareil (avant : à chaque ouverture)
+function openWiz(step){step=step||1;if(step===1&&!watchOf())step=0;wz={step:step,key:'',busy:false,err:'',res:null};trackOnce('wiz_start','u');renderWiz();}   // « u » : une fois par appareil (avant : à chaque ouverture)
 function renderWiz(){
-  var s=wz.step,h='',dots='<div class="wzs" aria-hidden="true">'+[1,2,3].map(function(i){return '<i class="'+(wz.res?'d':i<s?'d':i===s?'c':'')+'"></i>';}).join('')+'</div>';
+  var s=wz.step,h='',w=watchBrand()||['autre','ta montre',''],k=w[0],B=w[1],app=w[2],
+    dots='<div class="wzs">'+[1,2,3].map(function(i){return '<i class="'+(wz.res?'d':i<s?'d':i===s?'c':'')+'"'+(wz.res?'':' role="button" tabindex="0" data-act="wzgo" data-v="'+i+'" aria-label="Étape '+i+'"'+(i===s?' aria-current="step"':''))+'></i>';}).join('')+'</div>';
+  var other='<button class="lnk" data-act="wzbrand" style="margin:0 0 4px;color:var(--t3)">Ce n’est pas ma montre</button>';
   if(wz.res){
     var r=wz.res;
     if(r.count>0){
       var l=r.last,lt=l?actDate(l)+' · '+(l.n||l.t):'';
-      h=dots+'<div class="wzok"><div class="tick">'+ic('check',34)+'</div><h3>Garmin est connecté</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'<b style="color:var(--t1)">'+r.count+' activités</b> trouvées'+(lt?'<br>Dernière : '+esc(lt):'')+'</p></div>'+
-        '<div class="wzbox"><b>Et maintenant ?</b>Tes séances se cocheront toutes seules dès que tu les fais. Pour recevoir les séances du plan sur ta montre, ouvre une séance et touche « Envoyer vers Garmin ».</div><button class="btn pri" data-act="wzdone">Terminer</button>';
+      h=dots+'<div class="wzok"><div class="tick">'+ic('check',34)+'</div><h3>'+(k==='autre'?'Ta montre est connectée':esc(B)+' est connectée')+'</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'<b style="color:var(--t1)">'+r.count+' activités</b> trouvées'+(lt?'<br>Dernière : '+esc(lt):'')+'</p></div>'+
+        '<div class="wzbox"><b>Et maintenant ?</b>Tes séances se cocheront toutes seules dès que tu les fais.'+(watchPush()?' Pour recevoir les séances du plan sur ta montre, ouvre une séance et touche « Envoyer vers Garmin ».':'')+'</div><button class="btn pri" data-act="wzdone">Terminer</button>';
     }else{
+      var why=k==='garmin'?'<li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>Garmin</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>Garmin Connect</b> sur ton téléphone.</span></li>':
+        k==='apple'?'<li><span>Dans <b>HealthFit</b>, vérifie que l’envoi vers <b>intervals.icu</b> est actif, puis ouvre l’app une fois pour qu’elle envoie tes séances.</span></li>':
+        k==='autre'?'<li><span>Dans intervals.icu, ouvre <b>Settings</b> : la marque de ta montre doit y être connectée.</span></li>':
+        '<li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>'+esc(B)+'</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>'+esc(app)+'</b> sur ton téléphone.</span></li>';
       h=dots+'<div class="wzok"><div class="tick" style="background:rgba(255,214,10,.14);color:#ffd60a">'+ic('info',34)+'</div><h3>Clé valide, mais aucune activité</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'intervals.icu ne contient encore aucune activité.</p></div>'+
-        '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>Garmin</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>Garmin Connect</b> sur ton téléphone.</span></li><li><span>La première récupération peut prendre quelques minutes, parfois davantage pour un long historique. Touche ensuite « Réessayer ».</span></li></ol>'+
+        '<ol class="wzl">'+why+'<li><span>La première récupération peut prendre quelques minutes, parfois davantage pour un long historique. Touche ensuite « Réessayer ».</span></li></ol>'+
         '<button class="btn pri" data-act="wzverify">Réessayer</button><button class="btn" data-act="wzdone">Terminer quand même</button>';
     }
-    showSheet('Connecter Garmin',r.count>0?'Terminé':'Presque terminé',h);return;
+    showSheet('Connecter ma montre',r.count>0?'Terminé':'Presque terminé',h);return;
+  }
+  if(s===0){
+    h='<p style="margin:0 0 14px;font-size:15px;line-height:1.45"><b>Quelle est ta montre ?</b><br><span class="muted">Ses activités cocheront tes séances toutes seules.</span></p>'+
+      watchChips('wzwatch',(watchOf()||[])[0],WATCHES.filter(function(x){return x[0]!=='none';}))+
+      '<p class="small muted" style="margin:14px 0 0;line-height:1.5">Pas de montre ? Coche tes séances en touchant leur rond : tout le reste marche pareil.</p>';
+    showSheet('Connecter ma montre','Ta montre',h);return;
   }
   if(s===1){
-    h=dots+'<div class="wzbox"><b>Pourquoi intervals.icu ?</b>Garmin n’ouvre pas ses données aux petites applications. intervals.icu est un service gratuit, déjà relié à Garmin Connect, qui fait le lien. Tu le configures une seule fois, ensuite tout est automatique.</div>'+
+    var why1=k==='apple'?'L’Apple Watch ne partage pas ses séances avec les autres applications. intervals.icu est un service gratuit qui fait le lien, avec l’app <b>HealthFit</b> sur ton iPhone.':
+      k==='autre'?'Les marques de montres n’ouvrent pas leurs données aux petites applications. intervals.icu est un service gratuit, relié à la plupart d’entre elles (Garmin, Coros, Suunto, Polar, Wahoo…), qui fait le lien.':
+      esc(B)+' n’ouvre pas ses données aux petites applications. intervals.icu est un service gratuit, déjà relié à '+esc(B)+', qui fait le lien.';
+    h=dots+'<div class="wzbox"><b>Pourquoi intervals.icu ?</b>'+why1+' Tu le configures une seule fois, ensuite tout est automatique.</div>'+
       '<p style="margin:0 0 12px;font-size:15px;line-height:1.45">Crée ton compte sur intervals.icu (gratuit), puis reviens ici.</p>'+
-      '<a class="btn pri" href="https://intervals.icu" target="_blank" rel="noopener">Ouvrir intervals.icu</a><button class="btn" data-act="wznext">J’ai mon compte, suivant</button>';
+      '<a class="btn pri" href="https://intervals.icu" target="_blank" rel="noopener">Ouvrir intervals.icu</a><button class="btn" data-act="wznext">J’ai mon compte, suivant</button>'+other;
   }else if(s===2){
-    h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>Relie ta montre à intervals.icu</b></p>'+
-      '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>Garmin</b>, puis touche <b>Connect</b>. Connecte-toi à Garmin Connect et autorise l’accès.</span></li>'+
+    var li=k==='garmin'?
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>Garmin</b>, puis touche <b>Connect</b>. Connecte-toi à Garmin Connect et autorise l’accès.</span></li>'+
       '<li><span>Active le téléchargement des activités. Pour recevoir aussi les séances du plan sur ta montre, active <b>Upload planned workouts</b>.</span></li>'+
-      '<li><span>Ta montre doit être synchronisée avec l’app <b>Garmin Connect</b>, comme d’habitude.</span></li></ol>'+
-      '<a class="btn pri" href="https://intervals.icu/settings" target="_blank" rel="noopener">Ouvrir les réglages d’intervals.icu</a><button class="btn" data-act="wznext">C’est fait, suivant</button><button class="lnk" data-act="wzback" style="margin:0 0 4px">Retour</button>';
+      '<li><span>Ta montre doit être synchronisée avec l’app <b>Garmin Connect</b>, comme d’habitude.</span></li>':
+      k==='apple'?
+      '<li><span>Installe l’app <b>HealthFit</b> sur ton iPhone (App Store).</span></li>'+
+      '<li><span>Dans HealthFit, ouvre les réglages et active l’envoi automatique vers <b>intervals.icu</b> (connecte-toi à ton compte).</span></li>'+
+      '<li><span>Tes séances Apple Watch partent ensuite toutes seules vers intervals.icu.</span></li>':
+      k==='autre'?
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b> : la liste des montres et applis à relier s’y trouve. Connecte la tienne.</span></li>'+
+      '<li><span>Ta montre n’y est pas ? Coche tes séances à la main : tout le reste marche pareil.</span></li>':
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>'+esc(B)+'</b>, puis touche <b>Connect</b>. Connecte-toi à ton compte '+esc(B)+' et autorise l’accès.</span></li>'+
+      '<li><span>Ta montre doit être synchronisée avec l’app <b>'+esc(app)+'</b> sur ton téléphone, comme d’habitude.</span></li>'+
+      '<li><span>L’envoi des séances du plan sur la montre ne marche pour l’instant qu’avec Garmin : avec '+esc(B)+', tes séances se cochent toutes seules.</span></li>';
+    h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>'+(k==='apple'?'Relie ton Apple Watch à intervals.icu':'Relie ta montre à intervals.icu')+'</b></p><ol class="wzl">'+li+'</ol>'+
+      (k==='apple'?'<button class="btn pri" data-act="wznext">C’est fait, suivant</button>':'<a class="btn pri" href="https://intervals.icu/settings" target="_blank" rel="noopener">Ouvrir les réglages d’intervals.icu</a><button class="btn" data-act="wznext">C’est fait, suivant</button>')+'<button class="lnk" data-act="wzback" style="margin:0 0 4px">Retour</button>';
   }else{
     h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>Copie ta clé API</b></p>'+
       '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b> puis <b>Developer Settings</b>.</span></li><li><span>Touche <b>Generate API Key</b> (ou copie ta clé existante).</span></li><li><span>Colle-la ci-dessous : elle est vérifiée tout de suite.</span></li></ol>'+
       '<input id="wz-key" class="wzkey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Colle ta clé API ici" value="'+esc(wz.key)+'"'+(wz.busy?' disabled':'')+'>'+
       (wz.err?'<p class="wzerr">'+esc(wz.err)+'</p>':'')+
       '<div class="btns"><button class="btn" data-act="wzpaste"'+(wz.busy?' disabled':'')+'>Coller</button><button class="btn pri" data-act="wzverify"'+(wz.busy?' disabled':'')+'>'+(wz.busy?'Vérification…':'Vérifier et connecter')+'</button></div>'+
-      '<p class="small muted" style="margin:6px 0 10px;line-height:1.5">Ta clé est enregistrée sur ton appareil et, chiffrée, dans ton compte : tu n’auras pas à la recoller sur un autre appareil. Elle sert uniquement à lire tes activités et à envoyer tes séances.</p><button class="lnk" data-act="wzback" style="margin:0">Retour</button>';
+      '<p class="small muted" style="margin:6px 0 10px;line-height:1.5">Ta clé est enregistrée sur ton appareil et, chiffrée, dans ton compte : tu n’auras pas à la recoller sur un autre appareil. Elle sert uniquement à lire tes activités'+(watchPush()?' et à envoyer tes séances':'')+'.</p><button class="lnk" data-act="wzback" style="margin:0">Retour</button>';
   }
-  showSheet('Connecter Garmin','Étape '+s+' sur 3',h);
+  showSheet('Connecter ma montre','Étape '+s+' sur 3','<div class="wzwrap'+(wz.dir?' wz-'+wz.dir:'')+'">'+h+'</div>');wz.dir='';
 }
+/* Étapes 1 à 3 : on passe de l'une à l'autre en glissant le doigt (gauche : suivante, droite : précédente) ou en touchant les traits du haut.
+   Pas pendant la vérification de la clé, ni sur l'écran du résultat ; le champ de la clé garde son geste normal (sélection du texte). */
+function wzGo(n){
+  if(wz.res||wz.busy||wz.step<1)return;
+  n=Math.max(1,Math.min(3,n));if(n===wz.step)return;
+  var f=document.getElementById('wz-key');if(f&&f.value)wz.key=f.value;
+  wz.dir=n>wz.step?'next':'prev';wz.step=n;renderWiz();
+}
+var wzT=null;
+document.addEventListener('touchstart',function(e){
+  var t=e.target,w=t&&t.closest&&t.closest('.wzwrap');
+  wzT=w&&e.touches.length===1&&!t.closest('input,textarea')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',function(e){
+  if(!wzT)return;
+  var c=e.changedTouches[0],dx=c.clientX-wzT.x,dy=c.clientY-wzT.y;wzT=null;
+  if(Math.abs(dx)>=50&&Math.abs(dx)>Math.abs(dy)*1.5)wzGo(wz.step+(dx<0?1:-1));
+},{passive:true});
 function wzVerify(){
   // iPhone : le champ peut être rempli sans événement « input » (remplissage automatique, gestionnaire de mots de passe, dictée) : on relit le champ.
   // On ferme aussi le clavier, pour que le résultat ou le message d'erreur s'affiche bien à l'écran.
@@ -3078,8 +3148,9 @@ function wzPasteHere(){
 }
 function svFoldHtml(){
   var sv=state.sv,linked=!!(sv.url&&sv.key),h='';
-  if(!linked)h+='<p>Connecte Garmin pour que tes séances se cochent toutes seules à partir de tes activités, et pour envoyer les séances du plan sur ta montre. L’assistant te guide en 3 étapes (via intervals.icu, gratuit).</p><button class="btn pri" data-act="garminwiz">Connecter Garmin</button>';
-  else h+='<p>Garmin est <b>connecté</b>'+(sv.t?' · dernière synchro : '+ago(sv.t):'')+'. '+(sv.acts?sv.acts.length+' activités.':'')+'</p>'+(sv.err||sv.werr?'<p class="small muted">'+esc(sv.err||sv.werr)+'</p>':'')+
+  var wb=watchBrand();
+  if(!linked)h+='<p>Relie ta montre pour que tes séances se cochent toutes seules à partir de tes activités : Garmin, Coros, Suunto, Polar, Wahoo ou Apple Watch. Avec Garmin, tu peux aussi envoyer les séances du plan sur ta montre. L’assistant te guide en 3 étapes (via intervals.icu, gratuit).</p><button class="btn pri" data-act="garminwiz">'+(wb?'Connecter ma '+esc(wb[1]):'Connecter ma montre')+'</button>';
+  else h+='<p>'+(wb?esc(wb[1]):'Ta montre')+' est <b>connectée</b>'+(sv.t?' · dernière synchro : '+ago(sv.t):'')+'. '+(sv.acts?sv.acts.length+' activités.':'')+'</p>'+(sv.err||sv.werr?'<p class="small muted">'+esc(sv.err||sv.werr)+'</p>':'')+
     '<div class="btns"><button class="btn pri" data-act="svresync">Synchroniser</button><button class="btn" data-act="garminwiz3">Changer de clé</button></div><button class="btn dng" data-act="garminoff" style="margin-top:10px">Déconnecter Garmin</button>';
   return h+mfold('svmanual','Saisie manuelle (avancé)',svSettings());
 }
@@ -3428,7 +3499,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+
@@ -3562,6 +3633,9 @@ function raceFormHtml(d){
   h+='<div class="rsec">'+fstep(5,'Ton temps d’entraînement',true)+'<div class="fcard"><div class="eyebrow" style="margin:0 0 8px">Séances par semaine</div><div class="stp"><button class="iconbtn" data-act="setsess" data-v="-1" aria-label="Moins de séances">−</button><b>'+ns+'</b><button class="iconbtn" data-act="setsess" data-v="1" aria-label="Plus de séances">+</button><span class="small muted">en moyenne</span></div><p class="small muted" style="margin:8px 0 0">'+({3:'Natation, vélo long et sortie longue : l’essentiel.',4:'L’essentiel + une séance de course en semaine.',5:'Natation, vélo et course, avec un vélo en semaine.',6:'Deux natations, deux vélos, deux courses.',7:'Tout, avec un enchaînement vélo-course (ou du renforcement).',8:'Le plan complet, renforcement et enchaînements compris.',9:'Le plan complet + une 3e natation (endurance).',10:'+ 3e natation et un footing facile en plus.',11:'+ 3e natation, footing facile et vélo d’endurance.',12:'Prépa chargée : 3 natations, 3 vélos, 3 courses, 2 renforcements, enchaînements compris.'})[ns]+'</p>';
   h+='<div class="eyebrow" style="margin:18px 0 8px">Au plus fort de la prépa</div><div class="stp"><button class="iconbtn" data-act="setpeak" data-v="-1" aria-label="Moins d’heures">−</button><b>'+fmtHrs(pk)+'</b><button class="iconbtn" data-act="setpeak" data-v="1" aria-label="Plus d’heures">+</button><span class="small muted">par semaine</span></div><p class="small muted" style="margin:8px 0 0">Le plan monte progressivement jusqu’à cette charge, avec une semaine plus légère toutes les 4 semaines.'+(pk>maxPeak(ns,cls)*1.02?' <span style="color:#ffd60a">Beaucoup d’heures pour '+ns+' séances : les sorties longues seront plafonnées.</span>':'')+'</p>'+
     (!SETUP&&(CFG.vt||CFG.sc)&&cls===FCLS?'<p class="small muted" style="margin:8px 0 0">Ton réglage sport par sport (« Ajuster mon entraînement »'+(CFG.sc?', '+NSESS+' séances':'')+') est conservé'+(CFG.sc?' si tu gardes '+NSESS0+' séances ici':'')+'.</p>':'')+'</div></div>';
+  // montre (création seulement) : prépare la connexion après la création du plan, et sert de statistique
+  if(SETUP)h+='<div class="rsec"><div class="eyebrow" style="margin:0 0 8px">Ta montre <span class="muted" style="text-transform:none;letter-spacing:0">· facultatif</span></div>'+watchChips('setwatch',d.watch||'',WATCHES)+
+    '<p class="small muted" style="margin:8px 0 0">'+(d.watch&&d.watch!=='none'&&d.watch!=='autre'?'Après la création du plan, relie-la en 3 étapes : tes séances se cocheront toutes seules.':d.watch==='none'?'Tu cocheras tes séances d’un geste : tout le reste marche pareil.':'Avec une montre reliée, tes séances se cochent toutes seules.')+'</p></div>';
   // détails du parcours
   h+='<details class="fold" style="margin:0 0 20px"'+(d.detail?' open':'')+' data-fold="rdetail"><summary><span>Détails du parcours<small>Dénivelé, pour une estimation plus juste (optionnel)</small></span></summary><div class="fbody"><label class="inp"><span>Dénivelé vélo<small>D+ total (m)</small></span><input id="rf-bup" inputmode="numeric" autocomplete="off" value="'+esc(d.bikeUp)+'" placeholder="ex. 800"></label><label class="inp"><span>Dénivelé course<small>D+ total (m)</small></span><input id="rf-rup" inputmode="numeric" autocomplete="off" value="'+esc(d.runUp)+'" placeholder="ex. 100"></label></div></details>';
   // aperçu
@@ -3579,7 +3653,7 @@ function raceFormHtml(d){
   // création : bouton fixé en bas de l'écran avec le résumé ; changement de course (fenêtre) : bouton dans le formulaire
   if(SETUP)h+='<div class="fbar"><div class="fbar-t">'+(ok?'<b>'+span.n+' semaines</b> · '+ns+' séances · '+fmtHrs(pk)+' max':(!d.date?'Choisis la date de ta course':'Vérifie la date de ta course'))+'</div><button class="btn pri" data-act="racesave"'+(ok?'':' disabled style="opacity:.4"')+'>Créer mon plan</button></div>';
   else h+='<button class="btn pri" data-act="racesave"'+(ok?'':' disabled style="opacity:.4"')+'>Changer de course</button>';
-  if(!SETUP)h+='<button class="btn" data-act="closesheet" style="margin-top:10px">Annuler</button><p class="small muted" style="margin:12px 2px 0">Changer de course remplace ton plan et réinitialise les séances cochées et les associations. Tes activités Garmin et tes réglages sont conservés.</p>';
+  if(!SETUP)h+='<button class="btn" data-act="closesheet" style="margin-top:10px">Annuler</button><p class="small muted" style="margin:12px 2px 0">Changer de course remplace ton plan et réinitialise les séances cochées et les associations. Tes activités et tes réglages sont conservés.</p>';
   if(SETUP)h+=accountSetupHtml();
   if(SETUP&&!acct())h+='<details class="fold" style="margin:22px 0 0" data-fold="rcode"><summary><span>Récupérer une sauvegarde par code<small>Pour les plans sauvegardés avec l’ancien code de récupération</small></span></summary><div class="fbody"><label class="inp wide"><span>Code de récupération</span><input id="cloud-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-X"></label><button class="btn" data-act="cloudget">Récupérer ma sauvegarde</button></div></details>';
   if(SETUP)h+='<p class="small muted" style="margin:18px 2px 0;text-align:center;line-height:1.6">Plans indicatifs, sans avis médical.<br><button class="lnk" data-act="legal" style="margin:0">Mentions légales et confidentialité</button></p>';
@@ -3606,6 +3680,7 @@ function saveRace(){
     state.done={};state.links={};state.ui.missed={};state.ui.away=[];state.ui.sent={};state.ui.race={};state.ui.welcomed=undefined;
   }
   (SETUP?trackOnce:track)(SETUP?'plan_created':'plan_changed',cls+'|'+nsess+'s|l'+d.level);
+  if(SETUP&&d.watch)watchSet(d.watch);
   if(SETUP&&loginOn()){state.ui.pendingRace=cfg;save();trackOnce('login_step',srcOf());window.scrollTo(0,0);location.reload();return;}   // rechargé : le plan de cette course est calculé pour l'aperçu
   state.race=cfg;save();location.reload();
 }
@@ -4331,7 +4406,7 @@ function clearPreview(){
 /* Envoi d'UNE séance vers Garmin (bouton dans le détail de la séance) */
 function garminBlock(s){
   var sv=state.sv,di=sessIdx(s)-diffDays(today(),PLAN_START);          // jours restants avant la séance
-  if(!(sv.url&&sv.key)||s.sp==='rest'||s.sp==='race'||di<0)return '';
+  if(!(sv.url&&sv.key)||!watchPush()||s.sp==='rest'||s.sp==='race'||di<0)return '';   // envoi : Garmin seulement
   var sent=(state.ui.sent||{})[s.id];
   // intervals.icu ne transmet à Garmin que les 7 prochains jours : une séance lointaine n'est pas visible sur Garmin tout de suite
   var later=di>7?' Elle n’apparaîtra dans Garmin Connect et sur ta montre qu’à partir du '+fmtDay(addDays(PLAN_START,sessIdx(s)-7))+' : intervals.icu ne transmet à Garmin que les 7 prochains jours (tu la vois déjà dans ton calendrier intervals.icu).':'';
@@ -4366,9 +4441,9 @@ function pushSettings(){
 function hasProf(){var p=state.ui.prof||{};return !!(p.ftp||p.fc||p.thr||p.css);}
 function ago(t){if(!t)return 'jamais';var m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';}
 function vActs(list){
-  var sv=state.sv,h='<section class="card"><div class="row"><h2 style="margin:0">Garmin</h2><span class="sp"></span>';
+  var sv=state.sv,h='<section class="card"><div class="row"><h2 style="margin:0">Ma montre</h2><span class="sp"></span>';
   if(!(sv.url&&sv.key))
-    return h+'<span class="chip">Facultatif</span></div><p class="small muted" style="margin:8px 0 12px">Avec une montre Garmin, tes séances se cochent toutes seules et partent sur ta montre. Sans montre, coche-les en touchant le rond de chaque séance : tout le reste marche pareil.</p><button class="btn" data-act="garminwiz" style="margin:0">Connecter Garmin</button></section>';
+    return h+'<span class="chip">Facultatif</span></div><p class="small muted" style="margin:8px 0 12px">Avec une montre reliée (Garmin, Coros, Suunto, Polar, Wahoo, Apple Watch), tes séances se cochent toutes seules ; avec Garmin, elles partent aussi sur ta montre. Sans montre, coche-les en touchant le rond de chaque séance : tout le reste marche pareil.</p><button class="btn" data-act="garminwiz" style="margin:0">'+watchCta()+'</button></section>';
   var acts=(list||sv.acts||[]).slice().sort(function(x,y){return y.s>x.s?1:-1;});
   var chip=sv.err?'Hors ligne':sv.werr?'Problème':sv.conn===false?'Non connecté':'Connecté';
   h+='<span class="chip">'+chip+'</span></div>';
@@ -4644,7 +4719,7 @@ function admDetail(j){
     kv('Visites',u.visits==null?'<span class="muted">Inconnu</span>':u.visits)+kv('Dernier appareil',u.device?esc(u.device):'<span class="muted">Inconnu</span>')+kv('App installée',yn(u.installed,'Oui','Pas encore vue')),true);
   h+=grp2('Garmin',kv('Connexion',yn(u.garmin,'Connecté','Non connecté')+(u.garminKey?' · clé dans le compte':''))+kv('Séances envoyées vers la montre',u.sent==null?'<span class="muted">Inconnu</span>':u.sent)+kv('Activités Garmin reçues',u.acts==null?'<span class="muted">Inconnu</span>':u.acts));
   if(r){var rd=parseISO(r.date),pc=u.total?Math.round(u.done/u.total*100):0,pre=admPre(r.start),sd=parseISO(r.start);
-    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Début de prépa',sd?esc(fmtDay(sd)+' '+sd.getFullYear())+(pre?'<br><span class="small muted">dans '+pre.n+' j</span>':''):'–')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
+    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Début de prépa',sd?esc(fmtDay(sd)+' '+sd.getFullYear())+(pre?'<br><span class="small muted">dans '+pre.n+' j</span>':''):'–')+kv('Montre déclarée',j.watch?esc((WATCHES.filter(function(x){return x[0]===j.watch;})[0]||[0,j.watch])[1]):'<span class="muted">Non indiquée</span>')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
       (r.sc?kv('Séances par sport',esc([['swim','natation'],['bike','vélo'],['run','course'],['brick','enchaînement'],['str','renfo']].filter(function(k){return r.sc[k[0]];}).map(function(k){return r.sc[k[0]]+' '+k[1];}).join(' · '))):'')+
       (r.vt&&Object.keys(r.vt).length?kv('Volumes réglés',VT_UI.filter(function(x){return r.vt[x[0]];}).map(function(x){var v=r.vt[x[0]];return esc(x[1])+' : '+(v[0]===v[1]?fh(v[0]):fh(v[0])+' → '+fh(v[1]));}).join('<br>')):'')+
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
@@ -4797,7 +4872,7 @@ function admAnalytics(D,E,days,now){
   // 5. Ce qu'ils cherchent et choisissent
   if(E){
     var tp=(E.top||{}),lst=function(k,f){return (tp[k]||[]).slice(0,8).map(function(x){return [f?f(x[0]):x[0],x[1]];});};
-    var pc=lst('plan_created',admPlanLbl),rp=lst('race_pick'),sm=lst('search_miss');
+    var pc=lst('plan_created',admPlanLbl),rp=lst('race_pick'),sm=lst('search_miss'),wpk=lst('watch_pick',function(p){return (WATCHES.filter(function(x){return x[0]===p;})[0]||[0,p])[1];});
     // Garmin : seuls les compteurs marqués (« u » : assistant ouvert, une fois par appareil ; « wiz » : réussite de l'assistant ; « sync » : clé déjà présente)
     // sont comparables entre eux. Les anciens compteurs sans marque mélangeaient ouvertures répétées et synchronisations : affichés à part.
     var pv=function(k,p){var r=(tp[k]||[]).filter(function(x){return x[0]===p;})[0];return r?r[1]:0;},wo=pv('wiz_start','u'),wk2=pv('garmin_connected','wiz'),gs=pv('garmin_connected','sync');
@@ -4809,8 +4884,9 @@ function admAnalytics(D,E,days,now){
     h+=card('Choix et recherches',days+' jours',
       (pc.length?'<div class="eyebrow" style="margin:0 0 8px">Plans remplis (format · séances · niveau)</div>'+admRows(pc,0):'')+
       (rp.length?'<div class="eyebrow" style="margin:16px 0 8px">Courses choisies dans la liste</div>'+admRows(rp,0):'')+
+      (wpk.length?'<div class="eyebrow" style="margin:16px 0 8px">Montres déclarées</div>'+admRows(wpk,0):'')+
       (sm.length?'<div class="eyebrow" style="margin:16px 0 8px">Recherches sans résultat</div>'+admRows(sm,0)+'<p class="small muted" style="margin:6px 0 0">À ajouter au catalogue.</p>':'')+
-      '<div class="eyebrow" style="margin:16px 0 8px">Connexion Garmin</div>'+gw);
+      '<div class="eyebrow" style="margin:16px 0 8px">Connexion de la montre</div>'+gw);
   }
   return h;
 }
@@ -5056,12 +5132,16 @@ document.addEventListener('click',function(e){
   else if(a==='garminwiz')openWiz(1);
   else if(a==='hidegtip'){state.ui.hideGTip=1;save();render(true);}
   else if(a==='garminwiz3')openWiz(3);
-  else if(a==='wznext'){wz.step=Math.min(3,wz.step+1);renderWiz();}
-  else if(a==='wzback'){wz.step=Math.max(1,wz.step-1);renderWiz();}
+  else if(a==='wznext')wzGo(wz.step+1);
+  else if(a==='wzgo')wzGo(+d.v);
+  else if(a==='wzback'){if(wz.step>1)wzGo(wz.step-1);else{wz.step=watchOf()?1:0;renderWiz();}}
+  else if(a==='wzbrand'){wz.step=0;renderWiz();}
+  else if(a==='wzwatch'){watchSet(d.v);wz.step=1;renderWiz();}
+  else if(a==='setwatch'&&raceDraft){raceDraft.watch=raceDraft.watch===d.v?'':d.v;renderSetup();}
   else if(a==='wzverify')wzVerify();
   else if(a==='wzpaste')wzPaste();
   else if(a==='wzdone'){closeSheet();render(true);}
-  else if(a==='garminoff'){if(confirm('Déconnecter Garmin ? Tes séances ne se cocheront plus automatiquement. Tes données restent dans intervals.icu.')){state.sv={};state.ui.gkOff=1;save();render(true);openSheet();toast('Garmin déconnecté');}}
+  else if(a==='garminoff'){if(confirm('Déconnecter ta montre ? Tes séances ne se cocheront plus automatiquement. Tes données restent dans intervals.icu.')){state.sv={};state.ui.gkOff=1;save();render(true);openSheet();toast('Garmin déconnecté');}}
   else if(a==='closesheet')closeSheet();
   else if(a==='export')doExport();
   else if(a==='import')doImport();
@@ -5197,8 +5277,8 @@ function openSheet(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key),grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="scard">'+rows+'</div>';};
   sh.innerHTML='<div class="row shead"><h2>Réglages</h2><span class="sp"></span><button class="iconbtn" data-act="closesheet" aria-label="Fermer" style="background:var(--card3)">'+ic('left',22).replace('m15 18-6-6 6-6','M18 6 6 18M6 6l12 12')+'</button></div>'+
     grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>'+rnSettingsHtml(),false,'red'))+
-    grp('Garmin',foldHtml('garmin','bike','Connexion Garmin','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
-      (linked?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
+    grp('Montre',foldHtml('garmin','watch','Connexion de ta montre','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
+      (linked&&watchPush()?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
     grp('Entraînement',foldHtml('prof','gear','Mes repères','FTP, FC max, allures',
       '<p>Facultatif : saisis une valeur seulement pour remplacer le calcul automatique.'+autoSummary()+'</p>'+(lvOffered()?'<button class="btn" data-act="level" style="margin:0 0 12px">'+(lvAny()?'Modifier mon niveau (questionnaire)':'Remplir le questionnaire de niveau')+'</button>':'')+
       '<label class="inp"><span>FTP vélo<small>watts (test 20 min × 0,95)</small></span><input id="pf-ftp" inputmode="numeric" placeholder="ex. 220" value="'+esc(pv('ftp'))+'"></label>'+
@@ -5223,10 +5303,10 @@ function openWelcome(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key);
   sh.innerHTML='<div class="wl"><div class="logo">'+ic('race',38).replace('<svg','<svg style="color:#f5f4ef"')+'</div><h2>'+esc(RNAME)+'</h2><p class="lead">Ton plan de '+NW+' semaines pour '+(IS_SABLES?'les Sables d’Olonne':'ta course')+' : chaque séance détaillée, jour par jour.</p>'+
     '<ul><li><span class="mi">'+ic('week',21)+'</span><div><b>Un plan précis, jour par jour</b><span>Zones, allures et conseils pour chaque séance de natation, vélo et course.</span></div></li>'+
-    '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre Garmin (facultatif).</span></div></li>'+
-    '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu connectes Garmin.</span></div></li></ul>'+
+    '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre reliée : Garmin, Coros, Suunto, Polar, Apple Watch… (facultatif).</span></div></li>'+
+    '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu relies ta montre.</span></div></li></ul>'+
     (state.ui.instStep?'':instHtml('bienvenue'))+
-    '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked?'':'<button class="btn" data-act="welcomegarmin">J’ai une montre Garmin</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
+    '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked||(watchOf()||[])[0]==='none'?'':'<button class="btn" data-act="welcomegarmin">'+(watchBrand()?'Connecter ma '+esc(watchBrand()[1]):'J’ai une montre')+'</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
   sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }
 function closeSheet(){
@@ -5394,13 +5474,13 @@ function lvTinHint(d){return d>=21000?'sur le semi':d>=10000?'sur 10 km':'sur 5 
 function lvRunTin(){return tpField('lv-run','Ton temps',lvTinHint(((state.ui.lvl||{}).run||{}).d));}
 function openLevel(){
   var L=state.ui.lvl||{},bk=L.bike||{},h='';
-  h+='<p class="small muted" style="margin:0 0 16px">Pas de Garmin, ou pas assez de sorties ? Donne un temps récent sur chaque discipline (effort soutenu, pas un sprint). Tout est facultatif. L’app en déduit tes allures et une estimation de ton temps de course. Tes vraies sorties Garmin les remplacent dès qu’il y en a assez.</p>';
+  h+='<p class="small muted" style="margin:0 0 16px">Pas de montre reliée, ou pas assez de sorties ? Donne un temps récent sur chaque discipline (effort soutenu, pas un sprint). Tout est facultatif. L’app en déduit tes allures et une estimation de ton temps de course. Tes vraies sorties Garmin les remplacent dès qu’il y en a assez.</p>';
   h+='<div class="rsec"><div class="eyebrow">Course à pied</div>'+lvChips('run',LV_RUN)+'<div id="lv-run-tw">'+lvRunTin()+'</div><div class="small muted" id="lv-run-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Vélo</div><label class="inp"><span>Distance d’une sortie récente<small>km, à rythme soutenu mais tenable</small></span><input id="lv-bike-d" inputmode="decimal" autocomplete="off" placeholder="40" value="'+(bk.d>0?esc(String(bk.d/1000).replace('.',',')):'')+'"></label>'+tpField('lv-bike','Durée','de cette sortie')+'<div class="small muted" id="lv-bike-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Natation</div>'+lvChips('swim',LV_SWIM)+''+tpField('lv-swim','Ton temps','en bassin, sans pause')+'<div class="small muted" id="lv-swim-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Ce que l’app en déduit</div><div id="lv-out"></div></div>';
   h+='<div class="btns"><button class="btn pri" data-act="closesheet">Terminé</button><button class="btn" data-act="lvclear">Tout effacer</button></div>';
-  showSheet('Mon niveau','Estime tes allures sans Garmin',h);sheetRoute('level');
+  showSheet('Mon niveau','Estime tes allures sans montre reliée',h);sheetRoute('level');
   lvRefresh(true);
 }
 function lvRefresh(noRender){
@@ -5534,7 +5614,7 @@ function raceNeeds(all){
 }
 function vRace(){
   var all=dataActs(),sv=state.sv,P=raceParams(),h='',st=status();
-  if((!(sv.url&&sv.key)||!all.length)&&!lvAny())return emptyState('race','Estime ton temps de course','Elle s’appuie sur tes vraies sorties Garmin (natation, vélo, course) et sur le parcours '+(IS_SABLES?'des Sables d’Olonne':'de ta course')+'. Connecte Garmin pour la calculer, ou réponds à 3 questions rapides.','','<button class="btn pri" data-act="garminwiz">Connecter Garmin</button><button class="btn" data-act="level" style="margin-top:8px">Estimer avec un questionnaire</button>');
+  if((!(sv.url&&sv.key)||!all.length)&&!lvAny())return emptyState('race','Estime ton temps de course','Elle s’appuie sur tes vraies sorties enregistrées par ta montre (natation, vélo, course) et sur le parcours '+(IS_SABLES?'des Sables d’Olonne':'de ta course')+'. Relie ta montre pour la calculer, ou réponds à 3 questions rapides.','','<button class="btn pri" data-act="garminwiz">'+watchCta()+'</button><button class="btn" data-act="level" style="margin-top:8px">Estimer avec un questionnaire</button>');
   var E=estAll(all,P,null),cur=E[P.scen],rd=diffDays(RACE_DATE,today());
   if(!cur.total){
     return emptyState('race','Estimation bientôt disponible','Il manque quelques sorties récentes (sur les 26 dernières semaines) pour estimer ton temps de course avec fiabilité.',raceNeeds(all),'<button class="btn" data-act="level" style="margin-top:8px">Compléter avec le questionnaire</button>');
@@ -5883,8 +5963,8 @@ function sportProgressCard(){
 function garminTip(){
   if(state.ui.hideGTip)return '';
   return '<section class="card gtip"><div class="row" style="align-items:flex-start;gap:12px"><span class="gi">'+ic('check',18)+'</span><div style="flex:1;min-width:0"><b>Séance faite ? Touche son rond</b>'+
-    '<p class="small muted" style="margin:3px 0 0;line-height:1.45">Ta progression se met à jour. Avec une montre Garmin, c’est automatique.</p>'+
-    '<div class="row" style="gap:16px;margin-top:8px"><button class="lnk" data-act="garminwiz" style="margin:0">Connecter Garmin</button><button class="lnk" data-act="hidegtip" style="margin:0;color:var(--t3)">Masquer</button></div></div></div></section>';
+    '<p class="small muted" style="margin:3px 0 0;line-height:1.45">Ta progression se met à jour.'+((watchOf()||[])[0]==='none'?'':' Avec une montre reliée (Garmin, Coros, Suunto, Polar, Apple Watch…), c’est automatique.')+'</p>'+
+    '<div class="row" style="gap:16px;margin-top:8px">'+((watchOf()||[])[0]==='none'?'':'<button class="lnk" data-act="garminwiz" style="margin:0">'+(watchBrand()?'Connecter ma '+esc(watchBrand()[1]):'Connecter ma montre')+'</button>')+'<button class="lnk" data-act="hidegtip" style="margin:0;color:var(--t3)">Masquer</button></div></div></div></section>';
 }
 function vData(){
   var all=dataActs(),sv=state.sv,linked=!!(sv.url&&sv.key);
@@ -6162,7 +6242,7 @@ function openAllActs(){
   var acts=((state.sv.acts)||[]).slice().sort(function(x,y){return y.s>x.s?1:-1;}),tot={swim:[0,0,0],bike:[0,0,0],run:[0,0,0],str:[0,0,0]};
   acts.forEach(function(a){var k=actSport(a);if(k){tot[k][0]++;tot[k][1]+=a.d;tot[k][2]+=a.m;}});
   var b='';
-  if(!acts.length)b='<p class="muted">Aucune activité reçue pour l’instant. Vérifie que Garmin est bien connecté dans intervals.icu, puis touche « Synchroniser maintenant ».</p>';
+  if(!acts.length)b='<p class="muted">Aucune activité reçue pour l’instant. Vérifie que ta montre est bien reliée à intervals.icu, puis touche « Synchroniser maintenant ».</p>';
   else{
     b+='<div class="card" style="background:var(--card2);margin:0 0 14px">';
     [['swim','Natation'],['bike','Vélo'],['run','Course à pied'],['str','Renforcement']].forEach(function(r){
@@ -6215,7 +6295,7 @@ function syncActs(force,loud){
 }
 function svSettings(){
   var sv=state.sv;
-  return '<h4>Garmin (synchronisation automatique)</h4><p>Garmin Connect envoie tes activités à <b>intervals.icu</b> (gratuit) ; l’app les lit et coche tes séances toute seule. Crée un compte sur intervals.icu, connecte-y Garmin, puis copie ta <b>clé API</b> (Réglages → Developer Settings → API Key) dans le champ ci-dessous. Ta clé est enregistrée sur ton téléphone et, chiffrée, dans ton compte, pour que tu n’aies pas à la recoller ailleurs.</p>'+
+  return '<h4>Ta montre (synchronisation automatique)</h4><p>Ta montre (Garmin, Coros, Suunto, Polar, Wahoo, ou Apple Watch avec l’app HealthFit) envoie tes activités à <b>intervals.icu</b> (gratuit) ; l’app les lit et coche tes séances toute seule. Crée un compte sur intervals.icu, connecte-y ta montre, puis copie ta <b>clé API</b> (Réglages → Developer Settings → API Key) dans le champ ci-dessous. Ta clé est enregistrée sur ton téléphone et, chiffrée, dans ton compte, pour que tu n’aies pas à la recoller ailleurs.</p>'+
     '<label class="inp wide"><span>Adresse du serveur<small>laisse vide : serveur par défaut</small></span><input id="sv-url" name="triient-server-url" autocomplete="off" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://triient.….workers.dev" value="'+esc(sv.url||'')+'"></label>'+
     '<label class="inp wide"><span>Clé d’accès</span><input id="sv-key" type="text" name="triient-app-key" autocomplete="off" data-lpignore="true" style="-webkit-text-security:disc;text-security:disc" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(sv.key||'')+'"></label>'+
     '<button class="btn pri" data-act="svresync">Tester et resynchroniser</button>'+
@@ -6261,7 +6341,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

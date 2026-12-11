@@ -119,7 +119,7 @@ function todayHtml(st,cur){
 function homeActs(){
   var sv=state.sv,acts=(sv.acts||[]).filter(function(a){return actSport(a);}).sort(function(x,y){return y.s>x.s?1:-1;}).slice(0,2);
   var off=sv.err||sv.werr||sv.conn===false,h='<div class="sh"><h2>Dernières activités</h2><span class="sync-s'+(off?' off':'')+'"><i></i>'+(off?'Hors ligne':'Synchro '+ago(sv.t))+'</span></div>';
-  if(!acts.length)return h+'<section class="card"><p class="small muted" style="margin:0">Aucune activité pour l’instant. Elles apparaissent ici après chaque sortie synchronisée par Garmin.</p></section>';
+  if(!acts.length)return h+'<section class="card"><p class="small muted" style="margin:0">Aucune activité pour l’instant. Elles apparaissent ici après chaque sortie synchronisée par ta montre.</p></section>';
   h+='<section class="card" style="padding-bottom:8px">';
   acts.forEach(function(a){
     var sid=LK.a2s[a.id],s=sid&&SBY[sid],lab=dayIdx(a)<0?'Avant le plan':s?'→ '+sessLabel(s):sid===0?'Ignorée':'Non associée';
@@ -164,7 +164,7 @@ function vMore(){
       '<span class="mh-s">'+esc(fmtLong(RACE_DATE))+' · '+FMT.n+'</span>'+bar(pct(t.d,t.n))+
       '<span class="mh-f"><span>'+t.d+' / '+t.n+' séances</span><span class="mh-l">Voir mon plan de '+NW+' semaines'+ic('right',16)+'</span></span></button>'+
     grp('Mon entraînement',mrow('race','Mes courses',stepList().length?stepList().length+' course'+(stepList().length>1?'s':'')+' intermédiaire'+(stepList().length>1?'s':''):'Ajouter une course intermédiaire','steps','','red')+mrow('week','Vacances & blessures',injNow()?esc(injNow().label+' · '+awayDesc(injNow())):aw?aw+' période'+(aw>1?'s':'')+' enregistrée'+(aw>1?'s':''):'Vacances, week-end ou blessure : le plan s’adapte','awaylist','','green')+mrow('plan','Ajuster mon entraînement',CFG.vt||CFG.sc?'Réglage personnalisé · '+NSESS+' séances par semaine':'Séances et heures, sport par sport','vtopen','','blue')+mrow('swim','Matériel de natation',gearSummary(),'gearopen','','blue')+(lvOffered()?mrow('chart','Mon niveau',lvAny()?'Modifier mes temps de référence':'Estimer mes allures en 3 questions','level','','orange'):''))+
-    grp('L’app',mrow('gear','Réglages','Garmin, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
+    grp('L’app',mrow('gear','Réglages','Montre, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
     (acct()&&acct().admin?grp('Propriétaire',mrow('chart','Suivi de l’app','Utilisateurs, courses, progression','tab','data-tab="admin"','grey')):'')+
     '<div style="text-align:center;margin:6px 0 4px"><button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div>';
 }
@@ -175,7 +175,7 @@ function autoSummary(){
     if(dp.thr)ds.push('seuil course ≈ '+mmss(dp.thr)+' /km');
     if(bi)ds.push('vélo ≈ '+Math.round(bi)+' km/h');
     if(dp.css)ds.push('CSS natation ≈ '+mmss(dp.css)+' /100 m');
-    return ds.length?'<br><b>Calculé d’après ton questionnaire :</b> '+ds.join(' · ')+'.':' (Synchronise Garmin pour les calculer, ou remplis le questionnaire de niveau.)';
+    return ds.length?'<br><b>Calculé d’après ton questionnaire :</b> '+ds.join(' · ')+'.':' (Relie ta montre pour les calculer, ou remplis le questionnaire de niveau.)';
   }
   var hz=ap.hz,s='<br><b>Calculé aujourd’hui :</b> zone 2 = '+(hz[0]+1)+'–'+hz[1]+' bpm';
   if(ap.imRun)s+=' · allure '+(RL==='course'?'de course':RL+' course')+' ≈ '+mmss(ap.imRun)+' /km';

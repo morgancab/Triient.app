@@ -113,7 +113,7 @@ function admDetail(j){
     kv('Visites',u.visits==null?'<span class="muted">Inconnu</span>':u.visits)+kv('Dernier appareil',u.device?esc(u.device):'<span class="muted">Inconnu</span>')+kv('App installée',yn(u.installed,'Oui','Pas encore vue')),true);
   h+=grp2('Garmin',kv('Connexion',yn(u.garmin,'Connecté','Non connecté')+(u.garminKey?' · clé dans le compte':''))+kv('Séances envoyées vers la montre',u.sent==null?'<span class="muted">Inconnu</span>':u.sent)+kv('Activités Garmin reçues',u.acts==null?'<span class="muted">Inconnu</span>':u.acts));
   if(r){var rd=parseISO(r.date),pc=u.total?Math.round(u.done/u.total*100):0,pre=admPre(r.start),sd=parseISO(r.start);
-    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Début de prépa',sd?esc(fmtDay(sd)+' '+sd.getFullYear())+(pre?'<br><span class="small muted">dans '+pre.n+' j</span>':''):'–')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
+    h+=grp2('Plan',kv('Course',esc(r.name||'Sans nom'))+kv('Date',esc(rd?fmtDay(rd)+' '+rd.getFullYear():'–'))+kv('Format',esc(admFmt(r.format)||'–'))+(admDist(r)?kv('Distances',esc(admDist(r))+(r.bikeUp||r.runUp?'<br><span class="small muted">'+esc([r.bikeUp?'vélo D+ '+r.bikeUp+' m':'',r.runUp?'course D+ '+r.runUp+' m':''].filter(Boolean).join(' · '))+'</span>':'')):'')+kv('Début de prépa',sd?esc(fmtDay(sd)+' '+sd.getFullYear())+(pre?'<br><span class="small muted">dans '+pre.n+' j</span>':''):'–')+kv('Montre déclarée',j.watch?esc((WATCHES.filter(function(x){return x[0]===j.watch;})[0]||[0,j.watch])[1]):'<span class="muted">Non indiquée</span>')+kv('Durée',esc((r.weeks||'–')+' semaines'))+(r.sessions?kv('Séances par semaine',r.sessions):'')+
       (r.sc?kv('Séances par sport',esc([['swim','natation'],['bike','vélo'],['run','course'],['brick','enchaînement'],['str','renfo']].filter(function(k){return r.sc[k[0]];}).map(function(k){return r.sc[k[0]]+' '+k[1];}).join(' · '))):'')+
       (r.vt&&Object.keys(r.vt).length?kv('Volumes réglés',VT_UI.filter(function(x){return r.vt[x[0]];}).map(function(x){var v=r.vt[x[0]];return esc(x[1])+' : '+(v[0]===v[1]?fh(v[0]):fh(v[0])+' → '+fh(v[1]));}).join('<br>')):'')+
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
@@ -266,7 +266,7 @@ function admAnalytics(D,E,days,now){
   // 5. Ce qu'ils cherchent et choisissent
   if(E){
     var tp=(E.top||{}),lst=function(k,f){return (tp[k]||[]).slice(0,8).map(function(x){return [f?f(x[0]):x[0],x[1]];});};
-    var pc=lst('plan_created',admPlanLbl),rp=lst('race_pick'),sm=lst('search_miss');
+    var pc=lst('plan_created',admPlanLbl),rp=lst('race_pick'),sm=lst('search_miss'),wpk=lst('watch_pick',function(p){return (WATCHES.filter(function(x){return x[0]===p;})[0]||[0,p])[1];});
     // Garmin : seuls les compteurs marqués (« u » : assistant ouvert, une fois par appareil ; « wiz » : réussite de l'assistant ; « sync » : clé déjà présente)
     // sont comparables entre eux. Les anciens compteurs sans marque mélangeaient ouvertures répétées et synchronisations : affichés à part.
     var pv=function(k,p){var r=(tp[k]||[]).filter(function(x){return x[0]===p;})[0];return r?r[1]:0;},wo=pv('wiz_start','u'),wk2=pv('garmin_connected','wiz'),gs=pv('garmin_connected','sync');
@@ -278,8 +278,9 @@ function admAnalytics(D,E,days,now){
     h+=card('Choix et recherches',days+' jours',
       (pc.length?'<div class="eyebrow" style="margin:0 0 8px">Plans remplis (format · séances · niveau)</div>'+admRows(pc,0):'')+
       (rp.length?'<div class="eyebrow" style="margin:16px 0 8px">Courses choisies dans la liste</div>'+admRows(rp,0):'')+
+      (wpk.length?'<div class="eyebrow" style="margin:16px 0 8px">Montres déclarées</div>'+admRows(wpk,0):'')+
       (sm.length?'<div class="eyebrow" style="margin:16px 0 8px">Recherches sans résultat</div>'+admRows(sm,0)+'<p class="small muted" style="margin:6px 0 0">À ajouter au catalogue.</p>':'')+
-      '<div class="eyebrow" style="margin:16px 0 8px">Connexion Garmin</div>'+gw);
+      '<div class="eyebrow" style="margin:16px 0 8px">Connexion de la montre</div>'+gw);
   }
   return h;
 }

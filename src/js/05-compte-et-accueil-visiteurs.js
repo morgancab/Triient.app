@@ -149,47 +149,104 @@ function cloudFoldHtml(){
    Garde-fous : jamais en ouverture de fichier (file://, la connexion Google y est impossible) ; si le serveur n'a pas de connexion Google configurée,
    l'app reste ouverte ; un utilisateur déjà connecté n'est jamais bloqué, même hors ligne (la session est locale). */
 var LOGIN_REQUIRED=true,gateShown=false,gateTracked=false;
-/* ---------- Assistant de connexion Garmin (via intervals.icu) ----------
-   Garmin n'ouvre pas son API aux petites applications : intervals.icu (gratuit) fait le lien. L'assistant guide en 3 étapes, valide la clé
-   immédiatement (nom du compte, nombre d'activités) et explique quoi faire quand rien n'arrive. Plus tard, l'étape 3 pourra devenir un bouton
-   « Se connecter avec intervals.icu » (OAuth) sans changer le reste. */
+/* Marques de montre : intervals.icu se relie à chacune (activités → séances cochées toutes seules). L'envoi des séances du plan sur la
+   montre ne marche qu'avec Garmin. La marque choisie (création du plan ou assistant) : state.ui.race.watch, enregistrée dans le compte.
+   [code, nom, app du téléphone qui synchronise la montre] */
+var WATCHES=[['garmin','Garmin','Garmin Connect'],['coros','Coros','COROS'],['suunto','Suunto','Suunto'],['polar','Polar','Polar Flow'],['wahoo','Wahoo','Wahoo'],['apple','Apple Watch','HealthFit'],['autre','Autre montre',''],['none','Pas de montre','']];
+function watchOf(){var w=(state.ui.race||{}).watch;return WATCHES.filter(function(x){return x[0]===w;})[0]||null;}
+function watchSet(k){var rc=state.ui.race=state.ui.race||{};if(rc.watch===k)return;rc.watch=k;save();track('watch_pick',k);}
+// marque connue et reliable (pas « autre » ni « pas de montre »)
+function watchBrand(){var w=watchOf();return w&&w[0]!=='autre'&&w[0]!=='none'?w:null;}
+// envoi des séances sur la montre : Garmin, ou marque inconnue (les comptes reliés avant ce choix étaient tous Garmin)
+// libellé du bouton : « Connecter ma Coros », ou « Connecter ma montre » si la marque n'est pas connue
+function watchCta(){var w=watchBrand();return w?'Connecter ma '+esc(w[1]):'Connecter ma montre';}
+function watchPush(){var w=watchOf();return !w||w[0]==='garmin';}
+function watchChips(act,cur,list){return '<div class="wgrid">'+list.map(function(x){return '<button class="wchip" data-act="'+act+'" data-v="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+esc(x[1])+'</button>';}).join('')+'</div>';}
+/* ---------- Assistant de connexion de la montre (via intervals.icu) ----------
+   Garmin, Coros, Suunto, Polar, Wahoo n'ouvrent pas leurs données aux petites applications : intervals.icu (gratuit) fait le lien
+   (Apple Watch : l'app HealthFit envoie les séances à intervals.icu). Étape 0 : la marque (si elle n'est pas déjà connue), puis 3 étapes :
+   compte intervals.icu, montre reliée à intervals.icu, clé API vérifiée tout de suite (nom du compte, nombre d'activités). */
 var wz={step:1,key:'',busy:false,err:'',res:null};
-function openWiz(step){wz={step:step||1,key:'',busy:false,err:'',res:null};trackOnce('wiz_start','u');renderWiz();}   // « u » : une fois par appareil (avant : à chaque ouverture)
+function openWiz(step){step=step||1;if(step===1&&!watchOf())step=0;wz={step:step,key:'',busy:false,err:'',res:null};trackOnce('wiz_start','u');renderWiz();}   // « u » : une fois par appareil (avant : à chaque ouverture)
 function renderWiz(){
-  var s=wz.step,h='',dots='<div class="wzs" aria-hidden="true">'+[1,2,3].map(function(i){return '<i class="'+(wz.res?'d':i<s?'d':i===s?'c':'')+'"></i>';}).join('')+'</div>';
+  var s=wz.step,h='',w=watchBrand()||['autre','ta montre',''],k=w[0],B=w[1],app=w[2],
+    dots='<div class="wzs">'+[1,2,3].map(function(i){return '<i class="'+(wz.res?'d':i<s?'d':i===s?'c':'')+'"'+(wz.res?'':' role="button" tabindex="0" data-act="wzgo" data-v="'+i+'" aria-label="Étape '+i+'"'+(i===s?' aria-current="step"':''))+'></i>';}).join('')+'</div>';
+  var other='<button class="lnk" data-act="wzbrand" style="margin:0 0 4px;color:var(--t3)">Ce n’est pas ma montre</button>';
   if(wz.res){
     var r=wz.res;
     if(r.count>0){
       var l=r.last,lt=l?actDate(l)+' · '+(l.n||l.t):'';
-      h=dots+'<div class="wzok"><div class="tick">'+ic('check',34)+'</div><h3>Garmin est connecté</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'<b style="color:var(--t1)">'+r.count+' activités</b> trouvées'+(lt?'<br>Dernière : '+esc(lt):'')+'</p></div>'+
-        '<div class="wzbox"><b>Et maintenant ?</b>Tes séances se cocheront toutes seules dès que tu les fais. Pour recevoir les séances du plan sur ta montre, ouvre une séance et touche « Envoyer vers Garmin ».</div><button class="btn pri" data-act="wzdone">Terminer</button>';
+      h=dots+'<div class="wzok"><div class="tick">'+ic('check',34)+'</div><h3>'+(k==='autre'?'Ta montre est connectée':esc(B)+' est connectée')+'</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'<b style="color:var(--t1)">'+r.count+' activités</b> trouvées'+(lt?'<br>Dernière : '+esc(lt):'')+'</p></div>'+
+        '<div class="wzbox"><b>Et maintenant ?</b>Tes séances se cocheront toutes seules dès que tu les fais.'+(watchPush()?' Pour recevoir les séances du plan sur ta montre, ouvre une séance et touche « Envoyer vers Garmin ».':'')+'</div><button class="btn pri" data-act="wzdone">Terminer</button>';
     }else{
+      var why=k==='garmin'?'<li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>Garmin</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>Garmin Connect</b> sur ton téléphone.</span></li>':
+        k==='apple'?'<li><span>Dans <b>HealthFit</b>, vérifie que l’envoi vers <b>intervals.icu</b> est actif, puis ouvre l’app une fois pour qu’elle envoie tes séances.</span></li>':
+        k==='autre'?'<li><span>Dans intervals.icu, ouvre <b>Settings</b> : la marque de ta montre doit y être connectée.</span></li>':
+        '<li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>'+esc(B)+'</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>'+esc(app)+'</b> sur ton téléphone.</span></li>';
       h=dots+'<div class="wzok"><div class="tick" style="background:rgba(255,214,10,.14);color:#ffd60a">'+ic('info',34)+'</div><h3>Clé valide, mais aucune activité</h3><p class="muted" style="margin:0">'+(r.name?esc(r.name)+' · ':'')+'intervals.icu ne contient encore aucune activité.</p></div>'+
-        '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b> puis la section <b>Garmin</b> : la connexion doit être active.</span></li><li><span>Vérifie que ta montre est synchronisée avec l’app <b>Garmin Connect</b> sur ton téléphone.</span></li><li><span>La première récupération peut prendre quelques minutes, parfois davantage pour un long historique. Touche ensuite « Réessayer ».</span></li></ol>'+
+        '<ol class="wzl">'+why+'<li><span>La première récupération peut prendre quelques minutes, parfois davantage pour un long historique. Touche ensuite « Réessayer ».</span></li></ol>'+
         '<button class="btn pri" data-act="wzverify">Réessayer</button><button class="btn" data-act="wzdone">Terminer quand même</button>';
     }
-    showSheet('Connecter Garmin',r.count>0?'Terminé':'Presque terminé',h);return;
+    showSheet('Connecter ma montre',r.count>0?'Terminé':'Presque terminé',h);return;
+  }
+  if(s===0){
+    h='<p style="margin:0 0 14px;font-size:15px;line-height:1.45"><b>Quelle est ta montre ?</b><br><span class="muted">Ses activités cocheront tes séances toutes seules.</span></p>'+
+      watchChips('wzwatch',(watchOf()||[])[0],WATCHES.filter(function(x){return x[0]!=='none';}))+
+      '<p class="small muted" style="margin:14px 0 0;line-height:1.5">Pas de montre ? Coche tes séances en touchant leur rond : tout le reste marche pareil.</p>';
+    showSheet('Connecter ma montre','Ta montre',h);return;
   }
   if(s===1){
-    h=dots+'<div class="wzbox"><b>Pourquoi intervals.icu ?</b>Garmin n’ouvre pas ses données aux petites applications. intervals.icu est un service gratuit, déjà relié à Garmin Connect, qui fait le lien. Tu le configures une seule fois, ensuite tout est automatique.</div>'+
+    var why1=k==='apple'?'L’Apple Watch ne partage pas ses séances avec les autres applications. intervals.icu est un service gratuit qui fait le lien, avec l’app <b>HealthFit</b> sur ton iPhone.':
+      k==='autre'?'Les marques de montres n’ouvrent pas leurs données aux petites applications. intervals.icu est un service gratuit, relié à la plupart d’entre elles (Garmin, Coros, Suunto, Polar, Wahoo…), qui fait le lien.':
+      esc(B)+' n’ouvre pas ses données aux petites applications. intervals.icu est un service gratuit, déjà relié à '+esc(B)+', qui fait le lien.';
+    h=dots+'<div class="wzbox"><b>Pourquoi intervals.icu ?</b>'+why1+' Tu le configures une seule fois, ensuite tout est automatique.</div>'+
       '<p style="margin:0 0 12px;font-size:15px;line-height:1.45">Crée ton compte sur intervals.icu (gratuit), puis reviens ici.</p>'+
-      '<a class="btn pri" href="https://intervals.icu" target="_blank" rel="noopener">Ouvrir intervals.icu</a><button class="btn" data-act="wznext">J’ai mon compte, suivant</button>';
+      '<a class="btn pri" href="https://intervals.icu" target="_blank" rel="noopener">Ouvrir intervals.icu</a><button class="btn" data-act="wznext">J’ai mon compte, suivant</button>'+other;
   }else if(s===2){
-    h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>Relie ta montre à intervals.icu</b></p>'+
-      '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>Garmin</b>, puis touche <b>Connect</b>. Connecte-toi à Garmin Connect et autorise l’accès.</span></li>'+
+    var li=k==='garmin'?
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>Garmin</b>, puis touche <b>Connect</b>. Connecte-toi à Garmin Connect et autorise l’accès.</span></li>'+
       '<li><span>Active le téléchargement des activités. Pour recevoir aussi les séances du plan sur ta montre, active <b>Upload planned workouts</b>.</span></li>'+
-      '<li><span>Ta montre doit être synchronisée avec l’app <b>Garmin Connect</b>, comme d’habitude.</span></li></ol>'+
-      '<a class="btn pri" href="https://intervals.icu/settings" target="_blank" rel="noopener">Ouvrir les réglages d’intervals.icu</a><button class="btn" data-act="wznext">C’est fait, suivant</button><button class="lnk" data-act="wzback" style="margin:0 0 4px">Retour</button>';
+      '<li><span>Ta montre doit être synchronisée avec l’app <b>Garmin Connect</b>, comme d’habitude.</span></li>':
+      k==='apple'?
+      '<li><span>Installe l’app <b>HealthFit</b> sur ton iPhone (App Store).</span></li>'+
+      '<li><span>Dans HealthFit, ouvre les réglages et active l’envoi automatique vers <b>intervals.icu</b> (connecte-toi à ton compte).</span></li>'+
+      '<li><span>Tes séances Apple Watch partent ensuite toutes seules vers intervals.icu.</span></li>':
+      k==='autre'?
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b> : la liste des montres et applis à relier s’y trouve. Connecte la tienne.</span></li>'+
+      '<li><span>Ta montre n’y est pas ? Coche tes séances à la main : tout le reste marche pareil.</span></li>':
+      '<li><span>Dans intervals.icu, ouvre <b>Settings</b>, section <b>'+esc(B)+'</b>, puis touche <b>Connect</b>. Connecte-toi à ton compte '+esc(B)+' et autorise l’accès.</span></li>'+
+      '<li><span>Ta montre doit être synchronisée avec l’app <b>'+esc(app)+'</b> sur ton téléphone, comme d’habitude.</span></li>'+
+      '<li><span>L’envoi des séances du plan sur la montre ne marche pour l’instant qu’avec Garmin : avec '+esc(B)+', tes séances se cochent toutes seules.</span></li>';
+    h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>'+(k==='apple'?'Relie ton Apple Watch à intervals.icu':'Relie ta montre à intervals.icu')+'</b></p><ol class="wzl">'+li+'</ol>'+
+      (k==='apple'?'<button class="btn pri" data-act="wznext">C’est fait, suivant</button>':'<a class="btn pri" href="https://intervals.icu/settings" target="_blank" rel="noopener">Ouvrir les réglages d’intervals.icu</a><button class="btn" data-act="wznext">C’est fait, suivant</button>')+'<button class="lnk" data-act="wzback" style="margin:0 0 4px">Retour</button>';
   }else{
     h=dots+'<p style="margin:0 0 12px;font-size:15px;line-height:1.45"><b>Copie ta clé API</b></p>'+
       '<ol class="wzl"><li><span>Dans intervals.icu, ouvre <b>Settings</b> puis <b>Developer Settings</b>.</span></li><li><span>Touche <b>Generate API Key</b> (ou copie ta clé existante).</span></li><li><span>Colle-la ci-dessous : elle est vérifiée tout de suite.</span></li></ol>'+
       '<input id="wz-key" class="wzkey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Colle ta clé API ici" value="'+esc(wz.key)+'"'+(wz.busy?' disabled':'')+'>'+
       (wz.err?'<p class="wzerr">'+esc(wz.err)+'</p>':'')+
       '<div class="btns"><button class="btn" data-act="wzpaste"'+(wz.busy?' disabled':'')+'>Coller</button><button class="btn pri" data-act="wzverify"'+(wz.busy?' disabled':'')+'>'+(wz.busy?'Vérification…':'Vérifier et connecter')+'</button></div>'+
-      '<p class="small muted" style="margin:6px 0 10px;line-height:1.5">Ta clé est enregistrée sur ton appareil et, chiffrée, dans ton compte : tu n’auras pas à la recoller sur un autre appareil. Elle sert uniquement à lire tes activités et à envoyer tes séances.</p><button class="lnk" data-act="wzback" style="margin:0">Retour</button>';
+      '<p class="small muted" style="margin:6px 0 10px;line-height:1.5">Ta clé est enregistrée sur ton appareil et, chiffrée, dans ton compte : tu n’auras pas à la recoller sur un autre appareil. Elle sert uniquement à lire tes activités'+(watchPush()?' et à envoyer tes séances':'')+'.</p><button class="lnk" data-act="wzback" style="margin:0">Retour</button>';
   }
-  showSheet('Connecter Garmin','Étape '+s+' sur 3',h);
+  showSheet('Connecter ma montre','Étape '+s+' sur 3','<div class="wzwrap'+(wz.dir?' wz-'+wz.dir:'')+'">'+h+'</div>');wz.dir='';
 }
+/* Étapes 1 à 3 : on passe de l'une à l'autre en glissant le doigt (gauche : suivante, droite : précédente) ou en touchant les traits du haut.
+   Pas pendant la vérification de la clé, ni sur l'écran du résultat ; le champ de la clé garde son geste normal (sélection du texte). */
+function wzGo(n){
+  if(wz.res||wz.busy||wz.step<1)return;
+  n=Math.max(1,Math.min(3,n));if(n===wz.step)return;
+  var f=document.getElementById('wz-key');if(f&&f.value)wz.key=f.value;
+  wz.dir=n>wz.step?'next':'prev';wz.step=n;renderWiz();
+}
+var wzT=null;
+document.addEventListener('touchstart',function(e){
+  var t=e.target,w=t&&t.closest&&t.closest('.wzwrap');
+  wzT=w&&e.touches.length===1&&!t.closest('input,textarea')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',function(e){
+  if(!wzT)return;
+  var c=e.changedTouches[0],dx=c.clientX-wzT.x,dy=c.clientY-wzT.y;wzT=null;
+  if(Math.abs(dx)>=50&&Math.abs(dx)>Math.abs(dy)*1.5)wzGo(wz.step+(dx<0?1:-1));
+},{passive:true});
 function wzVerify(){
   // iPhone : le champ peut être rempli sans événement « input » (remplissage automatique, gestionnaire de mots de passe, dictée) : on relit le champ.
   // On ferme aussi le clavier, pour que le résultat ou le message d'erreur s'affiche bien à l'écran.
@@ -225,8 +282,9 @@ function wzPasteHere(){
 }
 function svFoldHtml(){
   var sv=state.sv,linked=!!(sv.url&&sv.key),h='';
-  if(!linked)h+='<p>Connecte Garmin pour que tes séances se cochent toutes seules à partir de tes activités, et pour envoyer les séances du plan sur ta montre. L’assistant te guide en 3 étapes (via intervals.icu, gratuit).</p><button class="btn pri" data-act="garminwiz">Connecter Garmin</button>';
-  else h+='<p>Garmin est <b>connecté</b>'+(sv.t?' · dernière synchro : '+ago(sv.t):'')+'. '+(sv.acts?sv.acts.length+' activités.':'')+'</p>'+(sv.err||sv.werr?'<p class="small muted">'+esc(sv.err||sv.werr)+'</p>':'')+
+  var wb=watchBrand();
+  if(!linked)h+='<p>Relie ta montre pour que tes séances se cochent toutes seules à partir de tes activités : Garmin, Coros, Suunto, Polar, Wahoo ou Apple Watch. Avec Garmin, tu peux aussi envoyer les séances du plan sur ta montre. L’assistant te guide en 3 étapes (via intervals.icu, gratuit).</p><button class="btn pri" data-act="garminwiz">'+(wb?'Connecter ma '+esc(wb[1]):'Connecter ma montre')+'</button>';
+  else h+='<p>'+(wb?esc(wb[1]):'Ta montre')+' est <b>connectée</b>'+(sv.t?' · dernière synchro : '+ago(sv.t):'')+'. '+(sv.acts?sv.acts.length+' activités.':'')+'</p>'+(sv.err||sv.werr?'<p class="small muted">'+esc(sv.err||sv.werr)+'</p>':'')+
     '<div class="btns"><button class="btn pri" data-act="svresync">Synchroniser</button><button class="btn" data-act="garminwiz3">Changer de clé</button></div><button class="btn dng" data-act="garminoff" style="margin-top:10px">Déconnecter Garmin</button>';
   return h+mfold('svmanual','Saisie manuelle (avancé)',svSettings());
 }
@@ -575,7 +633,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+

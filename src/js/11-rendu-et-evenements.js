@@ -191,12 +191,16 @@ document.addEventListener('click',function(e){
   else if(a==='garminwiz')openWiz(1);
   else if(a==='hidegtip'){state.ui.hideGTip=1;save();render(true);}
   else if(a==='garminwiz3')openWiz(3);
-  else if(a==='wznext'){wz.step=Math.min(3,wz.step+1);renderWiz();}
-  else if(a==='wzback'){wz.step=Math.max(1,wz.step-1);renderWiz();}
+  else if(a==='wznext')wzGo(wz.step+1);
+  else if(a==='wzgo')wzGo(+d.v);
+  else if(a==='wzback'){if(wz.step>1)wzGo(wz.step-1);else{wz.step=watchOf()?1:0;renderWiz();}}
+  else if(a==='wzbrand'){wz.step=0;renderWiz();}
+  else if(a==='wzwatch'){watchSet(d.v);wz.step=1;renderWiz();}
+  else if(a==='setwatch'&&raceDraft){raceDraft.watch=raceDraft.watch===d.v?'':d.v;renderSetup();}
   else if(a==='wzverify')wzVerify();
   else if(a==='wzpaste')wzPaste();
   else if(a==='wzdone'){closeSheet();render(true);}
-  else if(a==='garminoff'){if(confirm('Déconnecter Garmin ? Tes séances ne se cocheront plus automatiquement. Tes données restent dans intervals.icu.')){state.sv={};state.ui.gkOff=1;save();render(true);openSheet();toast('Garmin déconnecté');}}
+  else if(a==='garminoff'){if(confirm('Déconnecter ta montre ? Tes séances ne se cocheront plus automatiquement. Tes données restent dans intervals.icu.')){state.sv={};state.ui.gkOff=1;save();render(true);openSheet();toast('Garmin déconnecté');}}
   else if(a==='closesheet')closeSheet();
   else if(a==='export')doExport();
   else if(a==='import')doImport();
@@ -332,8 +336,8 @@ function openSheet(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key),grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="scard">'+rows+'</div>';};
   sh.innerHTML='<div class="row shead"><h2>Réglages</h2><span class="sp"></span><button class="iconbtn" data-act="closesheet" aria-label="Fermer" style="background:var(--card3)">'+ic('left',22).replace('m15 18-6-6 6-6','M18 6 6 18M6 6l12 12')+'</button></div>'+
     grp('Ma course',foldHtml('race','race',esc(RNAME),fmtDay(RACE_DATE)+' '+RACE_DATE.getFullYear()+' · '+NW+' semaines','<p>'+esc(fmtLong(RACE_DATE))+'<br>'+FMT.n+' · '+fk(RACE.swimM)+' km · '+fk(RACE.bikeM)+' km · '+fk(RACE.runM)+' km</p><button class="btn" data-act="racechange">Changer de course</button>'+rnSettingsHtml(),false,'red'))+
-    grp('Garmin',foldHtml('garmin','bike','Connexion Garmin','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
-      (linked?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
+    grp('Montre',foldHtml('garmin','watch','Connexion de ta montre','<i class="st-dot'+(linked?' on':'')+'"></i>'+(linked?'Connecté · '+ago(state.sv.t):'Non connecté'),svFoldHtml(),false,'green')+
+      (linked&&watchPush()?foldHtml('send','share','Envoi vers la montre','Séances structurées',pushSettings(),false,'green'):''))+
     grp('Entraînement',foldHtml('prof','gear','Mes repères','FTP, FC max, allures',
       '<p>Facultatif : saisis une valeur seulement pour remplacer le calcul automatique.'+autoSummary()+'</p>'+(lvOffered()?'<button class="btn" data-act="level" style="margin:0 0 12px">'+(lvAny()?'Modifier mon niveau (questionnaire)':'Remplir le questionnaire de niveau')+'</button>':'')+
       '<label class="inp"><span>FTP vélo<small>watts (test 20 min × 0,95)</small></span><input id="pf-ftp" inputmode="numeric" placeholder="ex. 220" value="'+esc(pv('ftp'))+'"></label>'+
@@ -358,10 +362,10 @@ function openWelcome(){
   var sh=document.getElementById('sheet'),linked=!!(state.sv.url&&state.sv.key);
   sh.innerHTML='<div class="wl"><div class="logo">'+ic('race',38).replace('<svg','<svg style="color:#f5f4ef"')+'</div><h2>'+esc(RNAME)+'</h2><p class="lead">Ton plan de '+NW+' semaines pour '+(IS_SABLES?'les Sables d’Olonne':'ta course')+' : chaque séance détaillée, jour par jour.</p>'+
     '<ul><li><span class="mi">'+ic('week',21)+'</span><div><b>Un plan précis, jour par jour</b><span>Zones, allures et conseils pour chaque séance de natation, vélo et course.</span></div></li>'+
-    '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre Garmin (facultatif).</span></div></li>'+
-    '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu connectes Garmin.</span></div></li></ul>'+
+    '<li><span class="mi">'+ic('check',21)+'</span><div><b>Coche tes séances</b><span>D’un geste sur le rond de chaque séance, ou toutes seules avec une montre reliée : Garmin, Coros, Suunto, Polar, Apple Watch… (facultatif).</span></div></li>'+
+    '<li><span class="mi">'+ic('chart',21)+'</span><div><b>Ton temps de course estimé</b><span>À partir de 3 questions rapides, ou de tes vraies sorties si tu relies ta montre.</span></div></li></ul>'+
     (state.ui.instStep?'':instHtml('bienvenue'))+
-    '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked?'':'<button class="btn" data-act="welcomegarmin">J’ai une montre Garmin</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
+    '<button class="btn pri" data-act="welcomeok">C’est parti</button>'+(linked||(watchOf()||[])[0]==='none'?'':'<button class="btn" data-act="welcomegarmin">'+(watchBrand()?'Connecter ma '+esc(watchBrand()[1]):'J’ai une montre')+'</button>')+'<p class="small muted" style="margin:12px 0 0">Plans indicatifs, sans avis médical. <button class="lnk" data-act="legal" style="margin:0">Mentions légales</button></p></div>';
   sh.scrollTop=0;document.getElementById('sheetbg').classList.add('on');
 }
 function closeSheet(){
@@ -529,13 +533,13 @@ function lvTinHint(d){return d>=21000?'sur le semi':d>=10000?'sur 10 km':'sur 5 
 function lvRunTin(){return tpField('lv-run','Ton temps',lvTinHint(((state.ui.lvl||{}).run||{}).d));}
 function openLevel(){
   var L=state.ui.lvl||{},bk=L.bike||{},h='';
-  h+='<p class="small muted" style="margin:0 0 16px">Pas de Garmin, ou pas assez de sorties ? Donne un temps récent sur chaque discipline (effort soutenu, pas un sprint). Tout est facultatif. L’app en déduit tes allures et une estimation de ton temps de course. Tes vraies sorties Garmin les remplacent dès qu’il y en a assez.</p>';
+  h+='<p class="small muted" style="margin:0 0 16px">Pas de montre reliée, ou pas assez de sorties ? Donne un temps récent sur chaque discipline (effort soutenu, pas un sprint). Tout est facultatif. L’app en déduit tes allures et une estimation de ton temps de course. Tes vraies sorties Garmin les remplacent dès qu’il y en a assez.</p>';
   h+='<div class="rsec"><div class="eyebrow">Course à pied</div>'+lvChips('run',LV_RUN)+'<div id="lv-run-tw">'+lvRunTin()+'</div><div class="small muted" id="lv-run-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Vélo</div><label class="inp"><span>Distance d’une sortie récente<small>km, à rythme soutenu mais tenable</small></span><input id="lv-bike-d" inputmode="decimal" autocomplete="off" placeholder="40" value="'+(bk.d>0?esc(String(bk.d/1000).replace('.',',')):'')+'"></label>'+tpField('lv-bike','Durée','de cette sortie')+'<div class="small muted" id="lv-bike-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Natation</div>'+lvChips('swim',LV_SWIM)+''+tpField('lv-swim','Ton temps','en bassin, sans pause')+'<div class="small muted" id="lv-swim-o"></div></div>';
   h+='<div class="rsec"><div class="eyebrow">Ce que l’app en déduit</div><div id="lv-out"></div></div>';
   h+='<div class="btns"><button class="btn pri" data-act="closesheet">Terminé</button><button class="btn" data-act="lvclear">Tout effacer</button></div>';
-  showSheet('Mon niveau','Estime tes allures sans Garmin',h);sheetRoute('level');
+  showSheet('Mon niveau','Estime tes allures sans montre reliée',h);sheetRoute('level');
   lvRefresh(true);
 }
 function lvRefresh(noRender){
@@ -669,7 +673,7 @@ function raceNeeds(all){
 }
 function vRace(){
   var all=dataActs(),sv=state.sv,P=raceParams(),h='',st=status();
-  if((!(sv.url&&sv.key)||!all.length)&&!lvAny())return emptyState('race','Estime ton temps de course','Elle s’appuie sur tes vraies sorties Garmin (natation, vélo, course) et sur le parcours '+(IS_SABLES?'des Sables d’Olonne':'de ta course')+'. Connecte Garmin pour la calculer, ou réponds à 3 questions rapides.','','<button class="btn pri" data-act="garminwiz">Connecter Garmin</button><button class="btn" data-act="level" style="margin-top:8px">Estimer avec un questionnaire</button>');
+  if((!(sv.url&&sv.key)||!all.length)&&!lvAny())return emptyState('race','Estime ton temps de course','Elle s’appuie sur tes vraies sorties enregistrées par ta montre (natation, vélo, course) et sur le parcours '+(IS_SABLES?'des Sables d’Olonne':'de ta course')+'. Relie ta montre pour la calculer, ou réponds à 3 questions rapides.','','<button class="btn pri" data-act="garminwiz">'+watchCta()+'</button><button class="btn" data-act="level" style="margin-top:8px">Estimer avec un questionnaire</button>');
   var E=estAll(all,P,null),cur=E[P.scen],rd=diffDays(RACE_DATE,today());
   if(!cur.total){
     return emptyState('race','Estimation bientôt disponible','Il manque quelques sorties récentes (sur les 26 dernières semaines) pour estimer ton temps de course avec fiabilité.',raceNeeds(all),'<button class="btn" data-act="level" style="margin-top:8px">Compléter avec le questionnaire</button>');

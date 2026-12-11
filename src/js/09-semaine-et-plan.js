@@ -207,7 +207,7 @@ function clearPreview(){
 /* Envoi d'UNE séance vers Garmin (bouton dans le détail de la séance) */
 function garminBlock(s){
   var sv=state.sv,di=sessIdx(s)-diffDays(today(),PLAN_START);          // jours restants avant la séance
-  if(!(sv.url&&sv.key)||s.sp==='rest'||s.sp==='race'||di<0)return '';
+  if(!(sv.url&&sv.key)||!watchPush()||s.sp==='rest'||s.sp==='race'||di<0)return '';   // envoi : Garmin seulement
   var sent=(state.ui.sent||{})[s.id];
   // intervals.icu ne transmet à Garmin que les 7 prochains jours : une séance lointaine n'est pas visible sur Garmin tout de suite
   var later=di>7?' Elle n’apparaîtra dans Garmin Connect et sur ta montre qu’à partir du '+fmtDay(addDays(PLAN_START,sessIdx(s)-7))+' : intervals.icu ne transmet à Garmin que les 7 prochains jours (tu la vois déjà dans ton calendrier intervals.icu).':'';
@@ -242,9 +242,9 @@ function pushSettings(){
 function hasProf(){var p=state.ui.prof||{};return !!(p.ftp||p.fc||p.thr||p.css);}
 function ago(t){if(!t)return 'jamais';var m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';}
 function vActs(list){
-  var sv=state.sv,h='<section class="card"><div class="row"><h2 style="margin:0">Garmin</h2><span class="sp"></span>';
+  var sv=state.sv,h='<section class="card"><div class="row"><h2 style="margin:0">Ma montre</h2><span class="sp"></span>';
   if(!(sv.url&&sv.key))
-    return h+'<span class="chip">Facultatif</span></div><p class="small muted" style="margin:8px 0 12px">Avec une montre Garmin, tes séances se cochent toutes seules et partent sur ta montre. Sans montre, coche-les en touchant le rond de chaque séance : tout le reste marche pareil.</p><button class="btn" data-act="garminwiz" style="margin:0">Connecter Garmin</button></section>';
+    return h+'<span class="chip">Facultatif</span></div><p class="small muted" style="margin:8px 0 12px">Avec une montre reliée (Garmin, Coros, Suunto, Polar, Wahoo, Apple Watch), tes séances se cochent toutes seules ; avec Garmin, elles partent aussi sur ta montre. Sans montre, coche-les en touchant le rond de chaque séance : tout le reste marche pareil.</p><button class="btn" data-act="garminwiz" style="margin:0">'+watchCta()+'</button></section>';
   var acts=(list||sv.acts||[]).slice().sort(function(x,y){return y.s>x.s?1:-1;});
   var chip=sv.err?'Hors ligne':sv.werr?'Problème':sv.conn===false?'Non connecté':'Connecté';
   h+='<span class="chip">'+chip+'</span></div>';
