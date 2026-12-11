@@ -823,6 +823,15 @@ details.mf .card{background:var(--card2);box-shadow:none}
 .ld-s{margin:0 0 24px;max-width:34em;font-size:16px;line-height:24px;color:var(--t2)}
 .ld-cta{width:100%;max-width:340px;display:flex;flex-direction:column}   /* largeur du bouton Google */
 .ld-go{height:52px;margin:0;font-size:17px}
+.ld-qi{margin:0 0 10px;height:52px;font-size:16px}
+#ld-res .rres{margin:0 0 10px;text-align:left}
+#ld-res>p{margin:0 0 10px!important;text-align:left}
+/* Formulaire de création : course trouvée → format et date résumés ; le reste dans « Personnaliser » */
+.rquick{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--card2);font-size:15px;line-height:1.4}
+.rquick svg{flex:none;color:var(--brand,#D7FF3A)}
+.rquick span{flex:1;min-width:0}
+.rperso{margin:0 0 20px}
+.rperso .fbody>.rsec:last-child{margin-bottom:0}
 .ld-fine{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--t3)}
 .ld-or{display:flex;align-items:center;gap:12px;margin:20px 0 12px;font-size:13px;color:var(--t3)}
 .ld-or::before,.ld-or::after{content:'';flex:1;height:1px;background:var(--brd)}

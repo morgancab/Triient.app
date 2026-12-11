@@ -37,10 +37,10 @@ function remoteRaces(q,cb){
     fetch(base+'/pub/races?q='+encodeURIComponent(q)+'&from='+isoDate(today())).then(function(r){return r.json();}).then(function(j){cb(j&&j.ok?wtResults(j.events):[]);}).catch(function(){cb([]);});
   }catch(e){cb([]);}
 }
-function raceResultsHtml(d){
+function raceResultsHtml(d,land){   // land : champ de la page d'accueil
   var all=(d.cres||[]).concat(d.rres||[]);d.shown=all;
   if(d.picked||!d.q||d.q.length<2)return '';
-  if(!all.length)return '<p class="small muted" style="margin:8px 0 0">'+(d.rload?'Recherche…':'Aucune course trouvée : garde ce nom, puis choisis le format et la date ci-dessous.')+'</p>';
+  if(!all.length)return '<p class="small muted" style="margin:8px 0 0">'+(d.rload?'Recherche…':land?'Pas dans la liste ? Touche « Créer mon plan » : ça marche pour n’importe quelle course.':'Aucune course trouvée : garde ce nom, puis choisis le format et la date ci-dessous.')+'</p>';
   return '<div class="rres">'+all.map(function(r,i){
     var loc=[r.city,CC_NAMES[r.cc]||r.cc].filter(Boolean).join(' · '),when=r.date?fmtLong(parseISO(r.date)):(r.month?'habituellement en '+MONTHS_L[r.month-1]:'');
     return '<button class="rr" data-act="racepick" data-i="'+i+'"><span class="t"><b>'+esc(r.name)+'</b><small>'+esc(loc)+(loc&&when?' · ':'')+esc(when)+' · '+FORMATS[r.format].n+'</small></span><span class="tag'+(r.src==='wt'?' wt':'')+'">'+(r.src==='wt'?'World Triathlon':'Catalogue')+'</span></button>';

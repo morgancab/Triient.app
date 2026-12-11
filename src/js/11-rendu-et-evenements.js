@@ -106,7 +106,13 @@ document.addEventListener('click',function(e){
   else if(a==='legal')openLegal();
   else if(a==='racechange'){raceDraft=newRaceDraft();raceDraft.format=FCLS==='custom'?'olympic':FCLS;renderSetup();}
   else if(a==='setstart'&&raceDraft){raceDraft.startMode=d.v==='date'?'date':'now';if(raceDraft.startMode==='date'&&!raceDraft.start){var nd0=today();raceDraft.start=isoDate(nd0);raceDraft.scal={y:nd0.getFullYear(),m:nd0.getMonth()};}renderSetup();}
-  else if(a==='racepick'&&raceDraft){pickRace((raceDraft.shown||[])[+d.i]);}
+  else if(a==='racepick'&&raceDraft){
+    var fromGate=!state.ui.guest&&gateNeeded();   // course touchée sur la page d'accueil : on entre dans le formulaire, déjà rempli
+    if(fromGate){state.ui.guest=Date.now();save();trackOnce('guest_start',srcOf());window.scrollTo(0,0);}
+    pickRace((raceDraft.shown||[])[+d.i]);
+    if(fromGate)render(false);
+  }
+  else if(a==='rfedit'&&raceDraft){raceDraft.editFD=true;renderSetup();}
   else if(a==='setsess'&&raceDraft){raceDraft.sessions=Math.max(3,Math.min(SESS_MAX,sessOf(raceDraft)+(+d.v)));raceDraft.peak=null;renderSetup();}
   else if(a==='setfmt'&&raceDraft){raceDraft.format=d.v;raceDraft.peak=null;raceDraft.sessions=null;raceDraft.dist=null;if(!raceDraft.date){var lead={sprint:12,olympic:16,half:24,full:32,custom:16}[d.v]||16,tm=addDays(today(),lead*7);raceDraft.cal={y:tm.getFullYear(),m:tm.getMonth()};}renderSetup();}
   else if(a==='setlvl'&&raceDraft){raceDraft.level=+d.v;raceDraft.peak=null;raceDraft.sessions=null;renderSetup();}
@@ -206,6 +212,7 @@ document.addEventListener('click',function(e){
   else if(a==='import')doImport();
   else if(a==='reset')doReset();
 });
+document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-fold')==='rperso'&&raceDraft)raceDraft.perso=t.open;},true);
 document.addEventListener('change',function(e){
   var t=e.target;
   if(t&&/^rc-/.test(t.id||'')){
@@ -222,6 +229,7 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target&&e.target.id==='ld-q'){e.preventDefault();var gb=document.querySelector('[data-act=gateguest]');if(gb)gb.click();return;}
   if(!tpCur)return;
   if(e.key==='Escape'){tpClose();return;}
   if(e.key==='Enter'){e.preventDefault();tpOk();return;}
@@ -243,14 +251,16 @@ document.addEventListener('input',function(e){
     if(sres)sres.innerHTML=stepResHtml(sd);
     return;
   }
-  if(e.target&&e.target.id==='rf-q'&&raceDraft){
+  if(e.target&&(e.target.id==='rf-q'||e.target.id==='ld-q')){
+    var land=e.target.id==='ld-q',rid=land?'ld-res':'rf-res';
+    if(!raceDraft)raceDraft=newRaceDraft();
     var qd=raceDraft,qv=e.target.value;qd.q=qv;qd.name=qv;qd.cres=catSearch(qv);qd.rres=[];qd.rload=false;
     if(qd.picked){qd.picked=false;var hp=e.target.parentNode&&e.target.parentNode.querySelector('p.small');if(hp)hp.textContent='Pas dans la liste ? Garde simplement le nom que tu as tapé : ça marche pour n’importe quelle course.';}
-    var qr=document.getElementById('rf-res');if(qr)qr.innerHTML=raceResultsHtml(qd);
+    var qr=document.getElementById(rid);if(qr)qr.innerHTML=raceResultsHtml(qd,land);
     clearTimeout(raceQT);
     if(qv.trim().length>=3){
-      var seq=++raceQSeq;qd.rload=true;if(qr)qr.innerHTML=raceResultsHtml(qd);
-      raceQT=setTimeout(function(){remoteRaces(qv.trim(),function(list){if(seq!==raceQSeq||!raceDraft)return;raceDraft.rload=false;if(!list.length&&!raceDraft.cres.length)track('search_miss',qv.trim());raceDraft.rres=list.filter(function(r){return !raceDraft.cres.some(function(c){return normS(c.name)===normS(r.name);});}).slice(0,6);var el=document.getElementById('rf-res');if(el)el.innerHTML=raceResultsHtml(raceDraft);});},400);
+      var seq=++raceQSeq;qd.rload=true;if(qr)qr.innerHTML=raceResultsHtml(qd,land);
+      raceQT=setTimeout(function(){remoteRaces(qv.trim(),function(list){if(seq!==raceQSeq||!raceDraft)return;raceDraft.rload=false;if(!list.length&&!raceDraft.cres.length)track('search_miss',qv.trim());raceDraft.rres=list.filter(function(r){return !raceDraft.cres.some(function(c){return normS(c.name)===normS(r.name);});}).slice(0,6);var el=document.getElementById(rid);if(el)el.innerHTML=raceResultsHtml(raceDraft,land);});},400);
     }
     return;
   }

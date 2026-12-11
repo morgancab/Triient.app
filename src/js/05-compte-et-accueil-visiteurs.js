@@ -367,7 +367,9 @@ function renderGate(){
       '<h1 class="ld-t">Ta prépa, <span class="ld-nw">séance par séance</span></h1>'+
       // page volontairement simple : un message, un seul bouton ; la connexion des comptes existants est en bas de page
       '<p class="ld-s">Ton plan de triathlon sur mesure, du&nbsp;sprint à&nbsp;l’Ironman</p>'+
-      '<div class="ld-cta" id="g-cta"><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
+      // première question dès l'accueil : les suggestions s'affichent ici (le clavier reste ouvert) ; toucher une course ou « Créer mon plan » ouvre le formulaire déjà rempli
+      '<div class="ld-cta" id="g-cta"><input class="tinp ld-qi" id="ld-q" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta course : nom ou ville (ex. Nice, Embrun)" aria-label="Ta course" value="'+esc((raceDraft&&raceDraft.name)||'')+'">'+
+        '<div id="ld-res">'+(raceDraft?raceResultsHtml(raceDraft,true):'')+'</div><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
         '<p class="ld-fine">Gratuit · sans pub</p></div>'+
     '</div><div class="ld-show"><div class="ld-photo" role="img" aria-label="'+photo+'"></div>'+
       '<div class="ld-demo" aria-label="Exemple de semaine"><div class="ld-dh"><b>Semaine 6</b><span>Développement</span><em>Exemple</em></div>'+
