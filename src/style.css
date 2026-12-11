@@ -1096,6 +1096,16 @@ button:focus-visible{outline-color:var(--brand)}
 @media (min-width:960px){.ld-end{justify-content:center}}
 /* Aperçu « Ton plan est prêt » : chaque séance se déroule au toucher */
 .lgs-d>summary{list-style:none;cursor:pointer}
+/* « Ton plan est prêt » : la suite de la semaine 1 floutée, bouton de compte posé dessus */
+.lgs-lock{position:relative;min-height:320px;border-top:1px solid var(--brd)}
+.lgs-blur{filter:blur(5px);opacity:.5;pointer-events:none;user-select:none;-webkit-user-select:none}
+.lgs-blur .ld-dr:first-child{border-top:0}
+.lgs-gate{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:18px 0}
+.lgs-cta{margin:0;width:100%;box-shadow:inset 0 0 0 1.5px rgba(215,255,58,.55),0 18px 48px rgba(0,0,0,.6)}
+.lgs-cta .g-ctal{display:flex;align-items:center;justify-content:center;gap:8px}
+.lgs-lockm{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:280px;padding:16px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--brd);text-align:center;font-size:14px;line-height:1.4;color:var(--t2)}
+.lgs-lockm svg{color:var(--brand,#D7FF3A);margin-bottom:2px}
+.lgs-lockm b{color:var(--t1);font-weight:600}
 .lgs-d>summary::-webkit-details-marker{display:none}
 .lgs-chev{flex:none;color:var(--t3);transition:transform .2s}
 .lgs-d[open] .lgs-chev{transform:rotate(180deg)}

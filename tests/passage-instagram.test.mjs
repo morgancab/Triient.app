@@ -91,3 +91,22 @@ test('app déjà installée, ou dans Instagram : pas de grand écran d’install
     assert.equal(IM.state.ui.instStep, undefined);
   }
 });
+
+test('« Ton plan est prêt » : 1re séance visible, la suite floutée sous le bouton Google ; rien de lisible dans la partie floutée', () => {
+  const pend = { ...plan, start: '2027-01-11' };
+  const { IM, view } = loadApp({ race: undefined, ua: IPHONE, today: '2027-01-05', state: { ui: { pendingRace: pend, guest: 1, welcomed: false } } });
+  IM.loginPreview({ googleClientId: 'x' }, pend);
+  const h = view();
+  assert.equal((h.match(/<details class="lgs-d/g) || []).length, 1);            // une seule séance dépliable
+  const lock = h.slice(h.indexOf('class="lgs-lock"'));
+  assert.match(lock, /class="lgs-blur" aria-hidden="true"/);
+  assert.match(lock, /class="lgs-gate".*id="g-btn"/s);                        // bouton Google posé sur la suite
+  assert.match(text(lock), /Débloque tes 22 semaines/);
+  assert.doesNotMatch(lock, /class="s-det/);                                   // pas de détail des séances verrouillées
+  assert.equal((h.match(/id="g-btn"/g) || []).length, 1);                      // un seul bouton Google
+  // dans Instagram : pas de bouton Google, un simple rappel sur la partie floutée
+  const ig = loadApp({ race: undefined, ua: INSTA, today: '2027-01-05', state: { ui: { pendingRace: pend, guest: 1, welcomed: false } } });
+  ig.IM.loginPreview({ googleClientId: 'x' }, pend);
+  assert.match(text(ig.view()), /La suite de ta semaine et tes 22 semaines s’affichent dès que ton compte est créé, dans Safari/);
+  assert.doesNotMatch(ig.view(), /id="g-btn"/);
+});

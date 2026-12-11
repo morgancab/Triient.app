@@ -301,11 +301,15 @@ function renderLoginStep(){
   var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';},app=inAppName(),hand=!!app&&!state.ui.stayIn;
   // dans Instagram : l'adresse porte le plan, pour que « Ouvrir dans le navigateur externe » l'emporte aussi
   if(hand){trackDay('inapp_view',app.toLowerCase()+':connexion');try{history.replaceState(null,'',planHandoffLink()+location.hash);}catch(e){}}
+  // bouton de compte posé sur la suite floutée de la semaine 1 (dans Instagram : simple rappel, le passage vers Safari est au-dessus)
+  var lock=hand?'<div class="lgs-lockm">'+ic('lock',20)+'<b>La suite de ta semaine et tes '+c.weeks+' semaines</b><span>s’affichent dès que ton compte est créé, dans '+(isIOS()?'Safari':'Chrome')+'.</span></div>':
+    '<div class="g-cta lgs-cta"><div class="g-ctal">'+ic('lock',18)+' Débloque tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>';
+  var wk=lgsWeek(c,lock);
   vw.innerHTML='<div class="gate" style="padding-top:calc(var(--sat) + 40px)"><div class="g-body" style="margin-top:0">'+
     (hand?'':inAppHtml('connexion'))+'<div class="g-slogan" style="margin:0">'+(state.ui.planLink?'Ton plan t’a suivi':'Dernière étape')+'</div><h1 class="g-t" style="margin-top:10px">Ton plan<br>est prêt</h1>'+
     (hand?handoffHtml(app,c):'')+
-    (lgsWeek(c)||'<div class="lgs-sum">'+row('Course',c.name)+row('Date',rd?fmtLong(rd):'')+row('Format',F.n||'')+row('Durée',c.weeks+' semaines')+row('Séances',(c.sessions||8)+' par semaine')+'</div>')+
-    (hand?'':'<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>')+
+    (wk||'<div class="lgs-sum">'+row('Course',c.name)+row('Date',rd?fmtLong(rd):'')+row('Format',F.n||'')+row('Durée',c.weeks+' semaines')+row('Séances',(c.sessions||8)+' par semaine')+'</div>')+
+    (hand||wk?'':'<div class="g-cta"><div class="g-ctal">Crée ton compte pour voir tes '+c.weeks+' semaines</div>'+btn+'<p class="g-fine">Gratuit · sans mot de passe · sans pub<br>Ton plan te suit sur tous tes appareils</p></div>')+
     '<button class="lnk" data-act="editpending" style="margin:0 0 6px;color:var(--t2)">Modifier ma course</button>'+
     '<button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div></div>';
   if(!hand&&cfg&&!cfg.err&&cfg.googleClientId)setTimeout(acctRenderBtn,60);
@@ -331,17 +335,20 @@ function handoffHtml(app,c){
 /* Aperçu de la première semaine du plan, calculé au chargement à partir de la course en attente (voir loadRaceCfg) :
    la personne voit ce qu'elle obtient au moment où on lui demande de créer son compte. Toutes les séances de la semaine 1 ;
    un toucher déroule le détail (objectif, déroulé, conseils), comme dans l'app. Toutes fermées : le bouton de compte reste proche. */
-function lgsWeek(c){
+function lgsWeek(c,lock){   // lock : bouton de compte, posé sur la suite floutée
   var w=PLAN&&PLAN[0];if(!w||!RCFG.pending||CFG.id!==c.id)return '';
   var all=[];w.days.forEach(function(d){d.sessions.forEach(function(s){if(s.sp!=='rest'&&s.sp!=='race')all.push([d,s]);});});
   if(!all.length)return '';
-  var rows=all.map(function(x){var d=x[0],s=x[1];
+  // 1re séance : visible et dépliable ; les suivantes : floutées, sans détail (rien à lire dans la page)
+  var first=all.slice(0,1).map(function(x){var d=x[0],s=x[1];
     return '<details class="lgs-d sp-'+s.sp+'"><summary class="ld-dr"><span class="ld-di">'+ic(s.sp,18)+'</span><span class="ld-dt"><small>'+esc(d.name+' '+fmtDay(d.date))+'</small><b>'+esc(s.title)+'</b><small>'+esc(fm(s.min)+(s.sum?' · '+s.sum:''))+'</small></span><span class="lgs-chev">'+ic('down',18)+'</span></summary>'+
       '<div class="s-det lgs-det">'+(s.goal?'<div class="goal"><b>Objectif</b>'+esc(s.goal)+'</div>':'')+detailBody(s)+'</div></details>';}).join('');
+  var rest=all.slice(1).map(function(x){var d=x[0],s=x[1];
+    return '<div class="ld-dr sp-'+s.sp+'"><span class="ld-di">'+ic(s.sp,18)+'</span><span class="ld-dt"><small>'+esc(d.name+' '+fmtDay(d.date))+'</small><b>'+esc(s.sp==='swim'?'Natation':s.sp==='bike'?'Vélo':s.sp==='run'?'Course':s.sp==='brick'?'Enchaînement':'Renforcement')+' · ••••••••</b><small>'+esc(fm(s.min))+' · ••••••</small></span></div>';}).join('');
   var rd=parseISO(c.date);
   return '<p class="lgs-line">'+esc(c.name)+(rd?' · '+esc(fmtLong(rd)):'')+'</p>'+
-    '<div class="ld-demo lgs-wk" aria-label="Ta première semaine"><div class="ld-dh"><b>Ta semaine 1</b><span>'+all.length+' séance'+(all.length>1?'s':'')+'</span><em>'+esc(fm(w.min))+'</em></div><p class="lgs-hint">Touche une séance pour voir son détail</p>'+rows+
-    '<p class="lgs-more">Puis '+(c.weeks-1)+' semaines jusqu’au jour J</p></div>';
+    '<div class="ld-demo lgs-wk" aria-label="Ta première semaine"><div class="ld-dh"><b>Ta semaine 1</b><span>'+all.length+' séance'+(all.length>1?'s':'')+'</span><em>'+esc(fm(w.min))+'</em></div><p class="lgs-hint">Touche ta première séance pour voir son détail</p>'+first+
+    (lock?'<div class="lgs-lock"><div class="lgs-blur" aria-hidden="true">'+rest+'<p class="lgs-more">Puis '+(c.weeks-1)+' semaines jusqu’au jour J</p></div><div class="lgs-gate">'+lock+'</div></div>':rest+'<p class="lgs-more">Puis '+(c.weeks-1)+' semaines jusqu’au jour J</p>')+'</div>';
 }
 function gateNeeded(){
   if(DEV||!LOGIN_REQUIRED||acct()||(state.ui.guest&&SETUP)||/^file:/.test(location.protocol))return false;

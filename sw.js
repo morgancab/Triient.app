@@ -1,7 +1,9 @@
 // Service worker de l'app Triient.
-// Stratégie « stale-while-revalidate » : l'app s'ouvre instantanément depuis le cache
-// (donc aussi sans réseau) et se met à jour en arrière-plan quand une connexion est disponible.
-var CACHE = 'triient-v7';   // à changer à chaque version importante : les anciens caches sont supprimés à l'activation
+// Page (navigation) : le réseau d'abord, pour avoir la dernière version dès qu'on est en ligne ; la copie en cache si le réseau
+// ne répond pas en 3 s, ou hors connexion. Une seule copie de la page, rangée sans les paramètres de l'adresse (?visiteur, ?plan=…,
+// ?utm…) : avant, une adresse avec paramètres recevait toujours la vieille copie de « / », sans jamais la remplacer.
+// Autres fichiers (photo, polices, catalogue) : « stale-while-revalidate » : servis tout de suite depuis le cache, mis à jour en arrière-plan.
+var CACHE = 'triient-v8';   // à changer à chaque version importante : les anciens caches sont supprimés à l'activation
 var CORE = ['./', './index.html', './races.js', './hero.jpg', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png',
   './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-700.woff2', './fonts/barlow-condensed-800-italic.woff2'];
 
@@ -40,11 +42,26 @@ self.addEventListener('notificationclick', function (e) {
 });
 
 self.addEventListener('fetch', function (e) {
-  var req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  var req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    var key = new Request(url.origin + url.pathname);
+    e.respondWith(
+      caches.open(CACHE).then(function (cache) {
+        var cached = function () { return cache.match(key).then(function (r) { return r || cache.match('./index.html'); }); };
+        var network = fetch(req).then(function (res) {
+          if (res && res.ok) cache.put(key, res.clone());
+          return res;
+        });
+        var slow = new Promise(function (ok) { setTimeout(ok, 3000); }).then(cached).then(function (r) { return r || network; });
+        return Promise.race([network.catch(cached), slow]);
+      })
+    );
+    return;
+  }
   e.respondWith(
     caches.open(CACHE).then(function (cache) {
-      return cache.match(req, { ignoreSearch: true }).then(function (cached) {
+      return cache.match(req).then(function (cached) {
         var network = fetch(req).then(function (res) {
           if (res && res.ok) cache.put(req, res.clone());
           return res;
