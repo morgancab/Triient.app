@@ -60,7 +60,7 @@ window.RACE_CAT=[
 ["Triathlon d’Angers M","Écouflant, lac d’Angers (Maine-et-Loire)","FR","olympic",5,{"note":"Vélo ≈ 400 m de D+. Date 2027 à confirmer (mai)."}],
 ["Triathlon d’Angers S","Écouflant, lac d’Angers (Maine-et-Loire)","FR","sprint",5,{}],
 ["POP Triathlon Mid Half","Lac de Guiche, près de Bayonne (Pyrénées-Atlantiques)","FR","olympic",5,{"sw":1700,"bk":48000,"rn":16000,"note":"Format intermédiaire entre olympique et 70.3. Date et distances à confirmer."}],
-["POP Triathlon S","Lac de Guiche, près de Bayonne (Pyrénées-Atlantiques)","FR","sprint",5,{"sw":850,"bk":20000,"rn":5000,"note":"Date et distances à confirmer."}],
+["POP Triathlon S","Lac de Guiche, près de Bayonne (Pyrénées-Atlantiques)","FR","sprint",5,{"sw":850,"bk":20000,"rn":5000,"note":"Date annoncée comme confirmée par un calendrier : à reconfirmer à l’inscription.","date":"2027-05-29","src":"Finishers (France, S)","rank":2}],
 ["Openlakes Champagne XXL","Sainte-Marie-du-Lac-Nuisement, lac du Der (Marne)","FR","full",6,{"date":"2027-06-19","ff":1,"note":"Série Openlakes."}],
 ["Openlakes Champagne L","Sainte-Marie-du-Lac-Nuisement, lac du Der (Marne)","FR","half",6,{"note":"Série Openlakes. Date 2027 à confirmer (juin)."}],
 ["Openlakes Champagne M","Sainte-Marie-du-Lac-Nuisement, lac du Der (Marne)","FR","olympic",6,{"bk":42000,"note":"Série Openlakes. Date 2027 à confirmer (juin)."}],
@@ -346,7 +346,7 @@ window.RACE_CAT=[
 ["Ironman Philippines","Davao","PH","full",6,{"date":"2027-06-13","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Triathlon Atlas (Ironman 2026-2027)","rank":1}],
 ["Ironman Japan South Hokkaido","Hokuto","JP","full",9,{"date":"2027-09-12","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Triathlon Atlas (Ironman 2026-2027)","rank":1}],
 ["Outlaw Triathlon","Nottingham","GB","full",7,{}],
-["Lakesman Triathlon","Keswick","GB","full",6],
+["Lakesman Triathlon","Keswick","GB","full",6,{"date":"2027-06-20","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
 ["Patagonman Xtreme Triathlon","Aysén (Patagonie)","CL","full",12],
 ["Ironman 70.3 Dallas","Little Elm (Dallas)","US","half",3,{"date":"2027-03-14","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Slowtwitch (calendrier IRONMAN 2027)","rank":1}],
 ["Ironman 70.3 Texas","Galveston","US","half",4,{"date":"2027-04-04","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Slowtwitch (calendrier IRONMAN 2027)","rank":1}],
@@ -378,7 +378,7 @@ window.RACE_CAT=[
 ["Ironman 70.3 North Carolina","Wilmington","US","half",10,{"date":"2027-10-16","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Slowtwitch (calendrier IRONMAN 2027)","rank":1}],
 ["Ironman 70.3 Waco","Waco","US","half",11,{"date":"2027-11-14","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Slowtwitch (calendrier IRONMAN 2027)","rank":1}],
 ["Ironman 70.3 La Quinta","Indian Wells – La Quinta","US","half",12,{"note":"Date de la prochaine édition à confirmer."}],
-["Ironman 70.3 Florida","Haines City","US","half",12,{"date":"2026-12-13","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"Ahotu (calendrier 70.3)","rank":1}],
+["Ironman 70.3 Florida","Haines City","US","half",12,{"note":"Date de la prochaine édition à confirmer."}],
 ["Ironman 70.3 New Zealand","Taupō","NZ","half",3],
 ["Ironman 70.3 Western Sydney","Penrith","AU","half",5],
 ["Ironman 70.3 Cairns","Cairns","AU","half",6],
@@ -400,5 +400,7 @@ window.RACE_CAT=[
 ["IRONMAN 70.3 Maastricht-Limburg","Maastricht","NL","half",9,{"date":"2027-09-05","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
 ["Triathlon y Bala","Bala","GB","half",9,{"date":"2027-09-12","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
 ["The Brutal Extreme Triathlon","Llanberis","GB","full",9,{"date":"2027-09-18","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
-["Sandman Triathlon & Duathlon","Newborough","GB","half",9,{"date":"2027-09-26","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}]
+["Sandman Triathlon & Duathlon","Newborough","GB","half",9,{"date":"2027-09-26","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
+["Genève Triathlon","Geneva","CH","half",7,{"date":"2027-07-03","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
+["Cowman Triathlon","Emberton","GB","half",8,{"date":"2027-08-01","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}]
 ];
