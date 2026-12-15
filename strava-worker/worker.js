@@ -264,6 +264,9 @@ async function accountRoutes(req, url, env) {
           await env.DB.prepare('UPDATE users SET installed = (SELECT MAX(installed) FROM devices WHERE user_id = ?1), garmin = (SELECT MAX(garmin) FROM devices WHERE user_id = ?1), sent = (SELECT MAX(sent) FROM devices WHERE user_id = ?1), acts = (SELECT MAX(acts) FROM devices WHERE user_id = ?1) WHERE id = ?1').bind(sub).run();
         } catch (e) { /* table devices absente (schema6.sql pas encore appliqué) : valeurs du dernier appareil */ }
       }
+      // ville approximative (schema9.sql), pour la carte du Suivi : seulement si les statistiques d'usage sont activées (« dev » envoyé)
+      const loc = dev ? cfLoc(req) : null;
+      if (loc) { try { await env.DB.prepare('UPDATE users SET loc = ? WHERE id = ?').bind(JSON.stringify(loc), sub).run(); } catch (e) { /* schema9.sql pas encore appliqué */ } }
       // résumé du plan semaine par semaine (schema7.sql) : ignoré tant que la colonne n'existe pas
       const ps = cleanPlanSum(b.p);
       if (ps) { try { await env.DB.prepare('UPDATE users SET plan_sum = ? WHERE id = ?').bind(JSON.stringify(ps), sub).run(); } catch (e) { /* schema7.sql pas encore appliqué */ } }
@@ -372,6 +375,14 @@ function cleanPlanSum(p) {
   if (p.sp && typeof p.sp === 'object') for (const k of ['swim', 'bike', 'run', 'brick', 'str']) if (p.sp[k]) sp[k] = four(p.sp[k]);
   return { v: 1, cw: int(p.cw, 60), wk: p.wk.map(four), sp, ld: /^\d{4}-\d{2}-\d{2}$/.test(p.ld || '') ? p.ld : '', gl: int(p.gl, 5000), mn: int(p.mn, 5000) };
 }
+/* Ville approximative de la connexion, donnée par Cloudflare (request.cf) : jamais l'adresse IP. Coordonnées de la ville, arrondies à 0,1°. */
+function cfLoc(req) {
+  const cf = req.cf || {}, lat = Number(cf.latitude), lon = Number(cf.longitude);
+  if (!isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) return null;
+  const s = (x, n) => String(x || '').replace(/[<>"]/g, '').slice(0, n);
+  return { city: s(cf.city, 60), region: s(cf.region, 60), cc: s(cf.country, 2).toUpperCase(), lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10, t: Date.now() };
+}
+function parseLoc(t) { try { const o = t ? JSON.parse(t) : null; return o && isFinite(o.lat) && isFinite(o.lon) ? o : null; } catch (e) { return null; } }
 function parsePlanSum(t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function isAdmin(env, email) {
   return String(env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(String(email || '').toLowerCase());
@@ -381,9 +392,10 @@ async function adminOverview(req, env) {
   if (a.res) return a.res;
   const base = "id, email, name, created, COALESCE(last_seen, last_login) AS seen, prog_done, prog_total, json_extract(data, '$.race.name') AS race, json_extract(data, '$.race.date') AS race_date, json_extract(data, '$.race.format') AS race_format, json_extract(data, '$.race.weeks') AS race_weeks, json_extract(data, '$.race.start') AS race_start, json_extract(data, '$.race.swimM') AS race_swim, json_extract(data, '$.race.bikeM') AS race_bike, json_extract(data, '$.race.runM') AS race_run";
   let rows;
-  try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits, plan_sum FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }
+  try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits, plan_sum, loc FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }
+  catch (e9) { try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits, plan_sum FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }   // schema9.sql pas encore appliqué
   catch (e0) { try { rows = (await env.DB.prepare('SELECT ' + base + ', device, installed, garmin, sent, visits FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; }   // schema7.sql pas encore appliqué
-  catch (e) { rows = (await env.DB.prepare('SELECT ' + base + ' FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; } }   // schema5.sql pas encore appliqué
+  catch (e) { rows = (await env.DB.prepare('SELECT ' + base + ' FROM users ORDER BY seen DESC LIMIT 1000').all()).results || []; } } }   // schema5.sql pas encore appliqué
   const now = Date.now(), ago = (d) => now - d * 86400000, others = rows.filter((r) => !isAdmin(env, r.email));
   const count = (f) => others.filter(f).length;
   const push = {}, eve = {};   // appareils abonnés à la notification de veille, et notifications déjà envoyées, par utilisateur
@@ -399,7 +411,7 @@ async function adminOverview(req, env) {
     totals: { users: others.length, withPlan: count((r) => r.race), new7: count((r) => r.created >= ago(7)), new30: count((r) => r.created >= ago(30)), active7: count((r) => r.seen >= ago(7)), active30: count((r) => r.seen >= ago(30)),
       installed: count((r) => r.installed), garmin: count((r) => r.garmin), sent: others.reduce((s, r) => s + (r.sent || 0), 0) },
     users: rows.map((r) => ({ id: r.id, email: r.email, name: r.name, created: r.created, seen: r.seen, done: r.prog_done, total: r.prog_total, race: r.race, raceDate: r.race_date, raceStart: r.race_start, format: r.race_format, weeks: r.race_weeks, swimM: Number(r.race_swim) || 0, bikeM: Number(r.race_bike) || 0, runM: Number(r.race_run) || 0, owner: isAdmin(env, r.email),
-      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits, ps: parsePlanSum(r.plan_sum), push: push[r.id] || 0, eve: eve[r.id] || [] })),
+      device: r.device || null, installed: r.installed, garmin: r.garmin, sent: r.sent, visits: r.visits, ps: parsePlanSum(r.plan_sum), loc: parseLoc(r.loc), push: push[r.id] || 0, eve: eve[r.id] || [] })),
   });
 }
 
@@ -538,10 +550,19 @@ async function pubEvent(req, env) {
 }
 async function adminStats(url, env) {
   if (!env.DB) return json({ error: 'base de statistiques non configurée' }, 501);
-  const days = Math.max(1, Math.min(365, Number(url.searchParams.get('days')) || 30));
-  // « days » jours UTC, aujourd'hui compris : les mêmes que les graphiques de l'app (avant : un jour de plus dans les totaux)
-  const since = ymd(new Date(Date.now() - (days - 1) * 86400000));
-  const rows = (await env.DB.prepare('SELECT day, name, prop, n FROM ev WHERE day >= ? ORDER BY day').bind(since).all()).results || [];
+  // période : « days » jours UTC jusqu'à aujourd'hui compris (les mêmes que les graphiques de l'app), ou de « from » à « to » compris (au plus 366 jours)
+  const isoOk = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+  let since, until, days;
+  if (isoOk(url.searchParams.get('from')) && isoOk(url.searchParams.get('to'))) {
+    since = url.searchParams.get('from'); until = url.searchParams.get('to');
+    if (until < since) [since, until] = [until, since];
+    days = Math.round((Date.parse(until) - Date.parse(since)) / 86400000) + 1;
+    if (days > 366) { since = ymd(new Date(Date.parse(until) - 365 * 86400000)); days = 366; }
+  } else {
+    days = Math.max(1, Math.min(365, Number(url.searchParams.get('days')) || 30));
+    since = ymd(new Date(Date.now() - (days - 1) * 86400000)); until = ymd(new Date());
+  }
+  const rows = (await env.DB.prepare('SELECT day, name, prop, n FROM ev WHERE day >= ? AND day <= ? ORDER BY day').bind(since, until).all()).results || [];
   const tot = {}, daily = {}, top = {};
   for (const r of rows) {
     tot[r.name] = (tot[r.name] || 0) + r.n;
@@ -555,10 +576,10 @@ async function adminStats(url, env) {
   const acc = {};
   try {
     const own = String(env.ADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-    const q = "SELECT date(v.t / 1000, 'unixepoch') AS day, COUNT(DISTINCT v.user_id) AS n FROM visits v JOIN users u ON u.id = v.user_id WHERE v.t >= ?" + (own.length ? ' AND lower(u.email) NOT IN (' + own.map(() => '?').join(',') + ')' : '') + ' GROUP BY day';
-    for (const r of (await env.DB.prepare(q).bind(Date.parse(since + 'T00:00:00Z'), ...own).all()).results || []) acc[r.day] = r.n;
+    const q = "SELECT date(v.t / 1000, 'unixepoch') AS day, COUNT(DISTINCT v.user_id) AS n FROM visits v JOIN users u ON u.id = v.user_id WHERE v.t >= ? AND v.t < ?" + (own.length ? ' AND lower(u.email) NOT IN (' + own.map(() => '?').join(',') + ')' : '') + ' GROUP BY day';
+    for (const r of (await env.DB.prepare(q).bind(Date.parse(since + 'T00:00:00Z'), Date.parse(until + 'T00:00:00Z') + 86400000, ...own).all()).results || []) acc[r.day] = r.n;
   } catch (e) { /* table visits absente */ }
-  return json({ ok: true, days, since, totals: tot, daily, top: ranked, acc });
+  return json({ ok: true, days, since, until, totals: tot, daily, top: ranked, acc });
 }
 
 /* ---------- utilitaires ---------- */

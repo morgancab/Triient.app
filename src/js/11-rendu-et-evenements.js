@@ -174,7 +174,7 @@ document.addEventListener('click',function(e){
   else if(a==='rntog')rnDisable();
   else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}
   else if(a==='admpushtest')admPushTest();
-  else if(a==='admdays'){admDays=+d.v;adminEv=null;render(true);adminLoad();}
+  else if(a==='admdays'){admDays=+d.v;if(!admDays&&!admFrom){admTo=isoDate(today());admFrom=isoDate(addDays(today(),-29));}adminEv=null;render(true);adminLoad();}
   else if(a==='admuser')openAdmUser(d.id);
   else if(a==='steps'){stepDraft=null;openSteps();}
   else if(a==='stepnew'){stepDraft=stepNew();renderStep();}
@@ -214,6 +214,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-fold')==='rperso'&&raceDraft)raceDraft.perso=t.open;},true);
 document.addEventListener('change',function(e){
+  if(e.target&&(e.target.id==='adm-from'||e.target.id==='adm-to')){var dv=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(dv)){if(e.target.id==='adm-from')admFrom=dv;else admTo=dv;if(admFrom>admTo){var sw=admFrom;admFrom=admTo;admTo=sw;}adminEv=null;render(true);adminLoad();}return;}
   var t=e.target;
   if(t&&/^rc-/.test(t.id||'')){
     var rp=state.ui.race=state.ui.race||{},k=t.id.slice(3),v=t.value.trim();

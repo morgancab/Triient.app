@@ -4,7 +4,7 @@ function adminLoad(){
   if(adminBusy)return;
   adminBusy=true;adminErr='';
   if(tab==='admin')render(true);
-  acctCall('GET','/pub/admin/stats?days='+admDays).then(function(j){adminEv=j&&j.ok?j:null;if(tab==='admin')safeRender();}).catch(function(){});
+  acctCall('GET','/pub/admin/stats?'+(admDays?'days='+admDays:'from='+admFrom+'&to='+admTo)).then(function(j){adminEv=j&&j.ok?j:null;if(tab==='admin')safeRender();}).catch(function(){});
   acctCall('GET','/pub/admin/overview').then(function(j){
     if(j&&j.ok){adminD=j;adminT=Date.now();}
     else adminErr=(j&&j.status===403)?'Accès réservé au propriétaire.':((j&&j.error)||'Chargement impossible.');
@@ -145,7 +145,7 @@ function admDetail(j){
    Deux sources : les compteurs anonymes par jour (route /pub/admin/stats : écran d'accueil, formulaire, plans remplis, ouvertures, recherches…)
    et les comptes (vue d'ensemble : inscription, visites, progression, appareil, Garmin). Le compte du propriétaire est exclu des calculs.
    admAnalytics est pure (données en entrée, HTML en sortie) pour pouvoir être testée. */
-var adminEv=null,admDays=30;
+var adminEv=null,admDays=30,admFrom='',admTo='';
 function admPct(a,b){return b?Math.round(a/b*100):0;}
 function admCount(list,key){var o={};list.forEach(function(x){var k=key(x);if(k)o[k]=(o[k]||0)+1;});return Object.keys(o).map(function(k){return [k,o[k]];}).sort(function(a,b){return b[1]-a[1];});}
 function admRows(list,total,col){var mx=Math.max.apply(null,list.map(function(x){return x[1];}).concat([1]));return list.map(function(x){return prRow(esc(x[0]),x[1]+(total?' · '+admPct(x[1],total)+' %':''),Math.round(x[1]/mx*100),col);}).join('');}
@@ -176,12 +176,13 @@ function admFoldHtml(id,title,sub,body,def){
 }
 document.addEventListener('toggle',function(e){var d=e.target,k=d&&d.getAttribute&&d.getAttribute('data-fold');if(k&&/^adm-/.test(k))admFold[k]=d.open;},true);
 function admPlanLbl(p){var x=String(p).split('|'),f=FORMATS[x[0]];return (f?f.n:x[0])+(x[1]?' · '+x[1].replace('s',' séances'):'')+(x[2]?' · '+(['Débutant','Intermédiaire','Confirmé'][+x[2].slice(1)]||x[2]):'');}
-function admAnalytics(D,E,days,now){
-  now=now||Date.now();
-  var DAY=864e5,U=(D.users||[]).filter(function(u){return !u.owner;}),n=U.length,T=(E&&E.totals)||{},t=function(k){return T[k]||0;},since=Date.parse(new Date(now-(days-1)*DAY).toISOString().slice(0,10)+'T00:00:00Z');   // début du 1er jour UTC affiché
+// end : fin de la période affichée (par défaut maintenant) ; perLbl : son libellé (« 7 jours », « du 3 au 10 déc. 2026 »)
+function admAnalytics(D,E,days,now,end,perLbl){
+  now=now||Date.now();end=end||now;var perL=perLbl||(days===1?'1 jour':days+' jours');
+  var DAY=864e5,U=(D.users||[]).filter(function(u){return !u.owner;}),n=U.length,T=(E&&E.totals)||{},t=function(k){return T[k]||0;},since=Date.parse(new Date(end-(days-1)*DAY).toISOString().slice(0,10)+'T00:00:00Z');   // début du 1er jour UTC affiché
   var tile=function(v,l,sub){return '<div class="adm-c"><b>'+v+'</b><span>'+l+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</div>';},h='';
   var card=function(title,sub,body){return admFoldHtml('adm-'+title.toLowerCase().replace(/[^a-z]+/g,'-'),title,sub,body,/^Activit/.test(title));};
-  var newN=U.filter(function(u){return u.created>=since;}).length;
+  var newN=U.filter(function(u){return u.created>=since&&u.created<since+days*DAY;}).length;
   // 1. Entonnoir d'inscription
   if(E){
     var steps=[['Page d’accueil vue',t('gate_view')],['« Créer mon plan » touché',t('guest_start')],['Formulaire « Ta course » ouvert',t('setup_view')],['Plan rempli',t('plan_created')],['Compte créé',newN]],top=Math.max(steps[0][1],1);
@@ -196,19 +197,19 @@ function admAnalytics(D,E,days,now){
       fun+='<div class="eyebrow" style="margin:16px 0 4px">Par source</div><table style="width:100%;font-size:13.5px;border-collapse:collapse;font-variant-numeric:tabular-nums"><tr style="color:var(--t2);font-size:12px">'+td('Source',1)+td('Visites')+td('Créer')+td('Plan prêt')+td('<b>Comptes</b>')+'</tr>'+
         sl.slice(0,10).map(function(k){var r=srcs[k];return '<tr>'+td(esc(k),1)+td(r[0])+td(r[1])+td(r[2])+td('<b>'+r[3]+'</b>')+'</tr>';}).join('')+'</table>'+
         '<p class="small muted" style="margin:8px 0 0">Source retenue à la première visite : ?utm_source= dans ton lien, sinon l’appli qui l’a ouvert (Instagram…), sinon le site d’où vient la personne, sinon « direct ». Mesuré depuis le 27 novembre 2026.</p>';}
-    h+=card('Entonnoir d’inscription',days+' jours',fun);
+    h+=card('Entonnoir d’inscription',perL,fun);
   }
   // 2. Activité jour par jour
   if(E){
     var dd=[],opens=[],plans=[],accs=[],i;
     // jours en heure universelle, comme les compteurs du serveur (sinon, entre minuit et 1 h ou 2 h, tout glisse d'un jour)
     var utcDay=function(t){return new Date(t).toISOString().slice(0,10);};
-    for(i=days-1;i>=0;i--)dd.push(utcDay(now-i*DAY));
+    for(i=days-1;i>=0;i--)dd.push(utcDay(end-i*DAY));
     var people=[];
     dd.forEach(function(d){var x=(E.daily||{})[d]||{};opens.push(x.open||0);plans.push(x.plan_created||0);people.push((E.acc||{})[d]||0);accs.push(U.filter(function(u){return utcDay(u.created)===d;}).length);});
-    var sum=function(a){return a.reduce(function(p,c){return p+c;},0);},lbl=[fmtDay(parseISO(dd[0])),'Aujourd’hui'];
+    var sum=function(a){return a.reduce(function(p,c){return p+c;},0);},lbl=[fmtDay(parseISO(dd[0])),utcDay(end)===utcDay(now)?'Aujourd’hui':fmtDay(parseISO(dd[dd.length-1]))];
     var avg=function(a){return String(Math.round(sum(a)/days*10)/10).replace('.',',');};
-    h+=card('Activité',days+' jours','<div class="adm-g" style="margin-top:0">'+tile(avg(people),'Personnes actives par jour','en moyenne, comptes distincts')+tile(avg(opens),'Appareils actifs par jour','en moyenne')+tile(sum(accs),'Nouveaux comptes')+tile(t('install'),'Premiers lancements','navigateurs ou appareils neufs')+'</div>'+
+    h+=card('Activité',perL,'<div class="adm-g" style="margin-top:0">'+tile(avg(people),'Personnes actives par jour','en moyenne, comptes distincts')+tile(avg(opens),'Appareils actifs par jour','en moyenne')+tile(sum(accs),'Nouveaux comptes')+tile(t('install'),'Premiers lancements','navigateurs ou appareils neufs')+'</div>'+
       '<div class="eyebrow" style="margin:16px 0 0">Personnes actives</div>'+admHist(people,lbl,dd,['personne','personnes'])+
       '<div class="eyebrow" style="margin:10px 0 0">Appareils qui ouvrent l’app</div>'+admHist(opens,lbl,dd,['appareil','appareils'])+
       '<div class="eyebrow" style="margin:10px 0 0">Nouveaux comptes</div>'+admHist(accs,lbl,dd,['compte','comptes'])+
@@ -227,7 +228,7 @@ function admAnalytics(D,E,days,now){
     var ways=part('install_card_view',1,{prompt:'Bouton « Installer » (Android, ordinateur)',ios:'Guide iPhone',android:'Guide Android (menu du navigateur)'});
     var acts=part('inapp_action',0,{copy:'Lien copié',chrome:'« Ouvrir dans Chrome »',safari:'« Ouvrir dans Safari »'});
     var fz=[['Proposition vue',iv],['« Installer l’app » touché',ic_],['Installation acceptée',ia]],t0=Math.max(iv,1);
-    h+=card('Installation de l’app',days+' jours',
+    h+=card('Installation de l’app',perL,
       '<div class="adm-g" style="margin-top:0">'+tile(n?admPct(inst,n)+' %':'–','Comptes avec l’app installée',n?inst+' sur '+n:'')+tile(t('appinstalled'),'Installations signalées','Android et ordinateur : l’iPhone ne le signale pas')+
         tile(t('inapp_view'),'Arrivées dans une autre appli','Instagram, Facebook… : ni connexion ni installation possibles')+tile(t('inapp_action'),'Lien rouvert ou copié','depuis le bandeau')+tile(t('plan_link'),'Plans arrivés dans le navigateur','créés dans Instagram, rouverts dans Safari ou Chrome avec le lien')+'</div>'+
       '<div class="eyebrow" style="margin:16px 0 8px">Proposition d’installation</div>'+
@@ -275,7 +276,7 @@ function admAnalytics(D,E,days,now){
       '<div class="eyebrow" style="margin:16px 0 8px">Autres repères</div>'+admRows([['Comptes avec Garmin connecté (aujourd’hui)',gAcc],['Garmin retrouvé sur un nouvel appareil, sans l’assistant',gs]],0)+
       (oldW||oldG?'<p class="small muted" style="margin:10px 0 0">Anciens compteurs, avant la correction du 5 novembre : '+oldW+' ouverture'+(oldW>1?'s':'')+' de l’assistant et '+oldG+' « Garmin connecté ». Ils comptaient chaque ouverture et chaque appareil qui retrouvait sa clé (changement de domaine, deuxième appareil, propriétaire compris) : ils ne se comparent pas entre eux.</p>':'')+
       '<p class="small muted" style="margin:10px 0 0">Le chiffre fiable des personnes est « Comptes avec Garmin connecté » : il vient des comptes, sans doublon, et se met à jour à la prochaine ouverture de l’app de chacun.</p>';
-    h+=card('Choix et recherches',days+' jours',
+    h+=card('Choix et recherches',perL,
       (pc.length?'<div class="eyebrow" style="margin:0 0 8px">Plans remplis (format · séances · niveau)</div>'+admRows(pc,0):'')+
       (rp.length?'<div class="eyebrow" style="margin:16px 0 8px">Courses choisies dans la liste</div>'+admRows(rp,0):'')+
       (wpk.length?'<div class="eyebrow" style="margin:16px 0 8px">Montres déclarées</div>'+admRows(wpk,0):'')+
@@ -310,6 +311,84 @@ function admPushTest(){
   acctCall('POST','/pub/admin/push/test').then(function(j){toast(j&&j.err?'Erreur : '+j.err:j&&j.sent?'Notification envoyée sur '+j.sent+' appareil'+(j.sent>1?'s':''):'Rien envoyé');})
     .catch(function(){toast('Serveur injoignable');}).then(function(){admPushBusy=false;adminLoad();});
 }
+/* ---------- Période du Suivi : 1, 7, 30 ou 90 jours jusqu'à aujourd'hui, ou de telle date à telle date (admDays = 0) ---------- */
+function admPerLbl(){
+  if(admDays===1)return 'Aujourd’hui';
+  if(admDays)return admDays+' jours';
+  var f=parseISO(admFrom),t=parseISO(admTo);
+  return f&&t?(admFrom===admTo?fmtDay(f)+' '+f.getFullYear():'du '+fmtDay(f)+' au '+fmtDay(t)+' '+t.getFullYear()):'';
+}
+// nombre de jours et fin de la période (midi UTC du dernier jour, ou maintenant)
+function admSpan(){
+  if(admDays)return {days:admDays,end:Date.now()};
+  var f=Date.parse(admFrom+'T12:00:00Z'),t=Date.parse(admTo+'T12:00:00Z');
+  if(!(f<=t))return {days:30,end:Date.now()};
+  return {days:Math.round((t-f)/864e5)+1,end:t};
+}
+function admPerHtml(){
+  var td=isoDate(today()),h='<div class="rng" role="group" aria-label="Période" style="margin:0 0 '+(admDays?12:8)+'px">'+[[1,'1 j','Aujourd’hui'],[7,'7 j','7 jours'],[30,'30 j','30 jours'],[90,'90 j','90 jours'],[0,'Dates','Choisir les dates']].map(function(x){return '<button data-act="admdays" data-v="'+x[0]+'" aria-label="'+x[2]+'" aria-pressed="'+(admDays===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
+  if(!admDays)h+='<div class="adm-per"><label><span>Du</span><input type="date" id="adm-from" value="'+esc(admFrom)+'" max="'+td+'"></label><label><span>au</span><input type="date" id="adm-to" value="'+esc(admTo)+'" max="'+td+'"></label></div>';
+  return h;
+}
+/* ---------- Carte des clients : ville approximative de leur dernière connexion (Cloudflare, sans adresse IP ; statistiques activées) ----------
+   Une pastille par ville : couleur selon l'activité la plus récente (cette semaine, ce mois-ci, plus ancien), taille selon le nombre de clients.
+   Toucher une pastille : les clients de cette ville, leur course, leur progression et leur dernière visite ; toucher un nom ouvre sa fiche.
+   Fond de carte : Leaflet (cdnjs) et tuiles OpenStreetMap (gratuites, sans clé), assombries en CSS ; chargés seulement quand on ouvre la carte. */
+var ADM_MAPC=['#D7FF3A','#8e8e93','#48484a'];
+function admMapPts(users,now){
+  now=now||Date.now();
+  var g={},DAY=864e5;
+  (users||[]).forEach(function(u){
+    var l=u.loc;if(u.owner||!l||!isFinite(l.lat)||!isFinite(l.lon))return;
+    var k=l.lat+','+l.lon,p=g[k]||(g[k]={lat:l.lat,lon:l.lon,city:l.city||'',cc:l.cc||'',users:[],seen:0});
+    p.users.push(u);p.seen=Math.max(p.seen,u.seen||0);
+  });
+  return Object.keys(g).map(function(k){
+    var p=g[k],a=(now-p.seen)/DAY;
+    p.lvl=a<7?0:a<30?1:2;p.col=ADM_MAPC[p.lvl];p.r=7+Math.min(8,(p.users.length-1)*2);
+    p.users.sort(function(x,y){return (y.seen||0)-(x.seen||0);});
+    p.html='<div class="adm-pop"><b class="adm-pop-c">'+esc(p.city||'Ville inconnue')+(p.cc?' · '+esc(p.cc):'')+'</b>'+p.users.map(function(u){
+      var ad=admAdh(u.ps),pc=u.total?Math.round((u.done||0)/u.total*100):0;
+      return '<button class="adm-pop-u" data-act="admuser" data-id="'+esc(u.id||'')+'"><b>'+esc(u.name||u.email)+'</b><span>'+esc(u.race||'Aucun plan')+'</span>'+
+        '<small>'+(u.total?(u.done||0)+' / '+u.total+' séances · '+pc+' %':'Progression pas encore reçue')+(ad&&ad.p4!=null?' · 4 sem. : '+ad.p4+' %':'')+'<br>vu '+esc(ago(u.seen))+'</small></button>';
+    }).join('')+'</div>';
+    return p;
+  }).sort(function(a,b){return b.users.length-a.users.length||b.seen-a.seen;});
+}
+function admMapHtml(d){
+  var pts=admMapPts(d.users),n=pts.reduce(function(s,p){return s+p.users.length;},0),tot=(d.users||[]).filter(function(u){return !u.owner;}).length;
+  if(!pts.length)return '<p class="small muted" style="margin:0">Aucune position pour l’instant. Elle s’enregistre à la prochaine visite de chaque client (avec les statistiques d’usage activées), une fois le serveur déployé avec schema9.sql.</p>';
+  var dot=function(i,t){return '<span><i style="background:'+ADM_MAPC[i]+'"></i>'+t+'</span>';};
+  return '<div id="adm-map" class="adm-map" role="img" aria-label="Carte des clients"></div>'+
+    '<div class="adm-mapl">'+dot(0,'Actif cette semaine')+dot(1,'Ce mois-ci')+dot(2,'Plus ancien')+'</div>'+
+    '<div class="eyebrow" style="margin:14px 0 4px">Par ville</div>'+pts.slice(0,12).map(function(p){
+      return '<div class="adm-kv" style="padding-left:0;padding-right:0"><span><i class="adm-dot" style="background:'+p.col+'"></i>'+esc(p.city||'Ville inconnue')+(p.cc?' · '+esc(p.cc):'')+'</span><b>'+p.users.length+' client'+(p.users.length>1?'s':'')+'</b></div>';}).join('')+
+    '<p class="small muted" style="margin:10px 0 0">'+n+' client'+(n>1?'s':'')+' placé'+(n>1?'s':'')+' sur '+tot+'. Ville approximative de leur dernière connexion (donnée par Cloudflare, sans adresse IP), seulement pour ceux qui gardent les statistiques d’usage activées.</p>';
+}
+var admMap=null,admLeafP=null;
+function admLeaf(){
+  if(window.L&&window.L.map)return Promise.resolve();
+  if(admLeafP)return admLeafP;
+  admLeafP=new Promise(function(ok,ko){
+    var c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+    var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=ok;s.onerror=function(){admLeafP=null;ko();};document.head.appendChild(s);
+  });
+  return admLeafP;
+}
+function admMapInit(){
+  var el=document.getElementById('adm-map');if(!el||el.getAttribute('data-ok'))return;
+  el.setAttribute('data-ok','1');
+  var pts=admMapPts(adminD&&adminD.users);if(!pts.length)return;
+  admLeaf().then(function(){
+    if(!document.body.contains(el))return;
+    if(admMap){try{admMap.remove();}catch(e){}}
+    var m=admMap=L.map(el,{scrollWheelZoom:false,attributionControl:true}),b=[];
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
+    pts.slice().reverse().forEach(function(p){L.circleMarker([p.lat,p.lon],{radius:p.r,color:p.col,fillColor:p.col,fillOpacity:.75,weight:1.5}).addTo(m).bindPopup(p.html,{maxWidth:260});b.push([p.lat,p.lon]);});
+    if(b.length===1)m.setView(b[0],7);else m.fitBounds(b,{padding:[28,28],maxZoom:7});
+  }).catch(function(){el.innerHTML='<p class="small muted" style="padding:14px;margin:0">Carte indisponible : pas de connexion.</p>';});
+}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute('data-fold')==='adm-carte'&&d.open)setTimeout(admMapInit,0);},true);
 function vAdmin(){
   var h=topbar('Propriétaire','Suivi de l’app',false,'more');
   if(!acct())return h+emptyState('info','Connexion requise','Connecte-toi avec le compte propriétaire pour voir le suivi.','','');
@@ -322,8 +401,11 @@ function vAdmin(){
     '<div class="adm-g" style="margin-top:0">'+c(t.users,'Comptes')+c(t.withPlan,'Avec un plan')+c(t.active7,'Actifs 7 jours')+c(t.active30,'Actifs 30 jours')+c(t.new7,'Nouveaux 7 jours')+c(t.new30,'Nouveaux 30 jours')+
     (t.installed!=null?c(t.installed,'App installée')+c(t.garmin,'Garmin connecté')+c(t.sent,'Séances envoyées vers la montre'):'')+'</div>'+
     (adminErr?'<p class="small muted" style="margin:12px 0 0">Dernière mise à jour impossible : '+esc(adminErr)+'</p>':''),true);
-  h+='<div class="rng" role="group" aria-label="Période" style="margin:0 0 12px">'+[7,30,90].map(function(x){return '<button data-act="admdays" data-v="'+x+'" aria-pressed="'+(admDays===x)+'">'+x+' jours</button>';}).join('')+'</div>';
-  h+=admAnalytics(adminD,adminEv,admDays);
+  h+=admPerHtml();
+  var sp=admSpan();h+=admAnalytics(adminD,adminEv,sp.days,Date.now(),sp.end,admPerLbl());
+  var nloc=(adminD.users||[]).filter(function(u){return !u.owner&&u.loc;}).length;
+  h+=admFoldHtml('adm-carte','Carte des clients',nloc?nloc+' placé'+(nloc>1?'s':''):'',admMapHtml(adminD),false);
+  if(admFold['adm-carte'])setTimeout(admMapInit,0);
   var nudge=admToNudge(adminD.users);
   h+=admFoldHtml('adm-relance','À relancer',nudge.length?nudge.length+' compte'+(nudge.length>1?'s':''):'personne',admNudgeHtml(nudge),!!nudge.length);
   var pk=adminD.pushCfg,pn=(adminD.users||[]).filter(function(u){return u.push;}).length;
