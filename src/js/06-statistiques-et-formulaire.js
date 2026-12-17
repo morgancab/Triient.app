@@ -24,6 +24,32 @@ function track(name,prop){
     fetch(url,{method:'POST',body:body,keepalive:true,mode:'no-cors'}).catch(function(){});
   }catch(e){}
 }
+/* ---------- Test A/B ----------
+   AB.k : nom du test en cours (vide = aucun test, tout le monde a le parcours A). Test « c1 », lancé le 17/12/2026 :
+     A = parcours actuel : la course d'abord (« Ton plan est prêt »), le compte Google à la fin ;
+     B = compte Google dès la page d'accueil, puis le formulaire « Ta course ».
+   La version est tirée au sort (une chance sur deux) à la première arrivée sur la page d'accueil, puis gardée sur l'appareil.
+   Seuls les nouveaux visiteurs entrent dans le test : pas ceux qui avaient déjà vu l'accueil avant, ni les personnes connectées.
+   Compteurs anonymes « ab » (test:version:étape), une fois par appareil : vue (page d'accueil), compte (compte créé), plan (plan créé).
+   Le lien vers Safari / Chrome (depuis Instagram) emporte la version (« ab=Bh ») : la personne garde sa version, sans être comptée deux fois.
+   ?ab=A ou ?ab=B dans l'adresse force une version (pour la voir). Résultats : bloc « Test A/B » du suivi. */
+var AB={k:'c1',since:'2026-12-17'};
+function abVar(){
+  var u=state.ui,x=u.ab,m;
+  if(!AB.k)return '';
+  m=/[?&]ab=([AB])(h?)(?:&|$)/.exec(location.search||'');
+  if(m){try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])ab=[ABh]+&?/,'$1').replace(/[?&]$/,'')+location.hash);}catch(e){}}
+  if(m&&!(x&&x.k===AB.k&&x.v===m[1])){u.ab={k:AB.k,v:m[1]};if(m[2])u.ab.h=1;save0();if(!m[2])abTrack('vue');return m[1];}
+  if(x&&x.k===AB.k)return x.v;
+  if(DEV||/^file:/.test(location.protocol)||acct()||(u.tk&&u.tk.gate_view))return '';   // déjà venu avant le test, ou connecté : hors test
+  u.ab={k:AB.k,v:Math.random()<0.5?'A':'B'};save0();abTrack('vue');
+  return u.ab.v;
+}
+function abTrack(step){
+  var x=state.ui.ab;if(!x||x.k!==AB.k)return;
+  var tk=state.ui.tk||(state.ui.tk={}),id='ab_'+step;if(tk[id])return;tk[id]=1;save0();
+  track('ab',x.k+':'+x.v.toLowerCase()+':'+step);
+}
 var adminStats=null;
 function loadAdminStats(){
   if(!state.sv||!state.sv.url||!state.sv.key)return;
@@ -177,6 +203,7 @@ function saveRace(){
     state.done={};state.links={};state.ui.missed={};state.ui.away=[];state.ui.sent={};state.ui.race={};state.ui.welcomed=undefined;
   }
   (SETUP?trackOnce:track)(SETUP?'plan_created':'plan_changed',cls+'|'+nsess+'s|l'+d.level);
+  if(SETUP)abTrack('plan');
   if(SETUP&&d.watch)watchSet(d.watch);
   if(SETUP&&loginOn()){state.ui.pendingRace=cfg;save();trackOnce('login_step',srcOf());window.scrollTo(0,0);location.reload();return;}   // rechargé : le plan de cette course est calculé pour l'aperçu
   state.race=cfg;save();location.reload();

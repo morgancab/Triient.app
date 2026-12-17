@@ -1,4 +1,4 @@
-// Parcours complet d'un nouveau visiteur, comme sur le vrai site (https) : page d'accueil → course → « Créer mon plan »
+// Parcours complet d'un nouveau visiteur (version A du test A/B, voir ab-test.test.mjs), comme sur le vrai site (https) : page d'accueil → course → « Créer mon plan »
 // → « Ton plan est prêt » → connexion Google → compte créé, plan enregistré dans le compte → l'app.
 // Le serveur et Google sont simulés ; on vérifie aussi les compteurs envoyés à chaque étape (ce que le Suivi affiche).
 import test from 'node:test';
@@ -34,7 +34,7 @@ const reopen = (prev, srv, ua) => { const st = JSON.parse(prev.store.get(KEY)); 
 test('nouveau visiteur sur iPhone (Safari) : de la page d’accueil au compte créé', async () => {
   const srv = server();
   // 1. Page d'accueil
-  const a = loadApp({ race: undefined, today: TODAY, ua: IPHONE, site: true, fetch: srv.fetch, state: { ui: { welcomed: false, noStats: false } } });
+  const a = loadApp({ race: undefined, today: TODAY, ua: IPHONE, site: true, fetch: srv.fetch, search: '&ab=A', state: { ui: { welcomed: false, noStats: false } } });
   await tick();
   assert.match(a.view(), /id="ld-q"/, 'champ « Ta course » sur la page d’accueil');
   assert.match(text(a.view()), /Créer mon plan/);
@@ -76,7 +76,7 @@ test('nouveau visiteur sur iPhone (Safari) : de la page d’accueil au compte cr
 test('nouveau visiteur depuis Instagram : le plan passe dans Safari, puis compte créé', async () => {
   const srv = server();
   // dans Instagram : « Ton plan est prêt » propose Safari, sans bouton Google
-  const ig = loadApp({ race: undefined, today: TODAY, ua: INSTA, site: true, fetch: srv.fetch, state: { ui: { welcomed: false, noStats: false } } });
+  const ig = loadApp({ race: undefined, today: TODAY, ua: INSTA, site: true, fetch: srv.fetch, search: '&ab=A', state: { ui: { welcomed: false, noStats: false } } });
   await tick();
   ig.IM.state.ui.guest = Date.now();
   ig.IM.draft(ig.IM.newRaceDraft());
@@ -102,7 +102,7 @@ test('nouveau visiteur depuis Instagram : le plan passe dans Safari, puis compte
 test('connexion refusée par le serveur : on reste sur « Ton plan est prêt », le plan est gardé', async () => {
   const srv = server();
   const bad = async (url, o) => (String(url).includes('/pub/auth/google') ? { ok: false, status: 401, json: async () => ({ ok: false, error: 'jeton invalide' }) } : srv.fetch(url, o));
-  const a = loadApp({ race: undefined, today: TODAY, ua: IPHONE, site: true, fetch: bad, state: { ui: { welcomed: false, noStats: false } } });
+  const a = loadApp({ race: undefined, today: TODAY, ua: IPHONE, site: true, fetch: bad, search: '&ab=A', state: { ui: { welcomed: false, noStats: false } } });
   await tick();
   a.IM.state.ui.guest = Date.now();
   a.IM.draft(a.IM.newRaceDraft());

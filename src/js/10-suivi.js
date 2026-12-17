@@ -188,7 +188,7 @@ function admAnalytics(D,E,days,now,end,perLbl){
     var steps=[['Page d’accueil vue',t('gate_view')],['« Créer mon plan » touché',t('guest_start')],['Formulaire « Ta course » ouvert',t('setup_view')],['Plan rempli',t('plan_created')],['Compte créé',newN]],top=Math.max(steps[0][1],1);
     var fun=steps.map(function(st,i){var prev=i?steps[i-1][1]:0;return prRow(st[0],st[1]+(i&&prev?' · '+admPct(st[1],prev)+' %':''),Math.round(st[1]/top*100));}).join('');
     fun+='<div class="adm-g" style="margin-top:6px">'+tile(admPct(newN,steps[0][1])+' %','Visiteur → compte')+tile(admPct(newN,t('plan_created'))+' %','Plan rempli → compte')+'</div>'+
-      '<p class="small muted" style="margin:10px 0 0">Le pourcentage de chaque ligne est calculé par rapport à l’étape précédente. Les étapes viennent des compteurs anonymes (un visiteur qui recharge la page compte plusieurs fois), la dernière vient des comptes.</p>';
+      '<p class="small muted" style="margin:10px 0 0">Le pourcentage de chaque ligne est calculé par rapport à l’étape précédente. Les étapes viennent des compteurs anonymes, une fois par appareil (un visiteur qui recharge la page ne compte qu’une fois, mais iPhone puis ordinateur comptent deux fois) ; la dernière vient des comptes.</p>';
     // Par source (depuis le 27 novembre 2026) : d'où viennent les visiteurs, et lesquelles de ces sources amènent des comptes
     var tq0=E.top||{},srcs={};
     ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var r=srcs[x[0]]||(srcs[x[0]]=[0,0,0,0]);r[i]+=x[1];});});
@@ -389,6 +389,39 @@ function admMapInit(){
   }).catch(function(){el.innerHTML='<p class="small muted" style="padding:14px;margin:0">Carte indisponible : pas de connexion.</p>';});
 }
 document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute('data-fold')==='adm-carte'&&d.open)setTimeout(admMapInit,0);},true);
+/* ---------- Test A/B (voir AB et abVar) ----------
+   Comparaison bayésienne du taux « visiteur → compte » : pour chaque version, loi a posteriori Beta(1 + comptes, 1 + visiteurs sans compte),
+   et probabilité exacte que B fasse mieux que A (formule d'Evan Miller). Avec peu de visiteurs, elle reste proche de 50 % et bouge à mesure
+   que les visiteurs arrivent : plus parlant qu'un « significatif / pas significatif » qui resterait vide des mois avec ce trafic. */
+function lgam(x){   // logarithme de la fonction gamma (approximation de Lanczos)
+  var c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgam(1-x);
+  x-=1;var a=c[0],t=x+7.5;for(var i=1;i<9;i++)a+=c[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+function lbeta(a,b){return lgam(a)+lgam(b)-lgam(a+b);}
+function abProb(cA,nA,cB,nB){   // P(taux B > taux A)
+  var aA=1+cA,bA=1+Math.max(0,nA-cA),aB=1+cB,bB=1+Math.max(0,nB-cB),s=0;
+  for(var i=0;i<aB;i++)s+=Math.exp(lbeta(aA+i,bA+bB)-Math.log(bB+i)-lbeta(1+i,bB)-lbeta(aA,bA));
+  return Math.min(1,Math.max(0,s));
+}
+// visiteurs par version pour voir nettement un taux qui double (test à 5 %, puissance 80 %), à partir du taux de A (3 % tant qu'il est inconnu)
+function abNeed(p){p=p>0?Math.min(p,0.45):0.03;var q=2*p;return Math.ceil(7.85*(p*(1-p)+q*(1-q))/((q-p)*(q-p)));}
+function admAb(ab){
+  var N=(ab&&ab.n)||{},g=function(v,s){return N[AB.k+':'+v+':'+s]||0;};
+  var d=[['a','A','course d’abord'],['b','B','compte d’abord']].map(function(x){return {k:x[1],lbl:x[2],v:g(x[0],'vue'),c:g(x[0],'compte'),p:g(x[0],'plan')};}),A=d[0],B=d[1];
+  var first=parseISO((ab&&ab.first&&ab.first[AB.k])||AB.since),intro='<p class="small muted" style="margin:0 0 10px"><b>A</b> : parcours actuel, la course d’abord et le compte à la fin. <b>B</b> : compte Google dès l’arrivée, puis la course. Chaque nouveau visiteur reçoit une version au hasard et la garde. Depuis le '+esc(fmtDay(first))+', quelle que soit la période choisie plus bas.</p>';
+  if(!A.v&&!B.v)return {sub:'en attente',html:intro+'<p class="small muted" style="margin:0">Aucun visiteur dans le test pour l’instant : les chiffres arrivent avec les prochains visiteurs.</p>'};
+  var pr=abProb(A.c,A.v,B.c,B.v),pc=Math.round(pr*100),tot=A.v+B.v,need=abNeed(A.v?A.c/A.v:0),have=Math.min(A.v,B.v);
+  var td=function(v,b){return '<td style="padding:7px 0 7px 8px;text-align:'+(b?'left':'right;white-space:nowrap')+';border-top:1px solid var(--brd)">'+v+'</td>';};
+  var vd=tot<30?'Trop tôt pour conclure : moins de 30 visiteurs dans le test.':pr>=0.95?'B (compte dès l’arrivée) fait très probablement mieux.':pr<=0.05?'A (parcours actuel) fait très probablement mieux.':pr>=0.8?'Tendance en faveur de B, pas encore sûre.':pr<=0.2?'Tendance en faveur de A, pas encore sûre.':'Pas de différence nette pour l’instant.';
+  var html=intro+'<table style="width:100%;font-size:13.5px;border-collapse:collapse;font-variant-numeric:tabular-nums"><tr style="color:var(--t2);font-size:12px">'+td('Version',1)+td('Visiteurs')+td('<b>Comptes</b>')+td('Taux')+td('Plans')+'</tr>'+
+    d.map(function(x){return '<tr>'+td('<b>'+x.k+'</b> <span class="muted">'+esc(x.lbl)+'</span>',1)+td(x.v)+td('<b>'+x.c+'</b>')+td(admPct(x.c,x.v)+' %')+td(x.p)+'</tr>';}).join('')+'</table>'+
+    '<div class="adm-g" style="margin-top:12px"><div class="adm-c"><b>'+pc+' %</b><span>Probabilité que B amène plus de comptes que A</span></div><div class="adm-c"><b>'+have+' / '+need+'</b><span>Visiteurs par version pour voir nettement un taux qui double</span></div></div>'+
+    '<p style="margin:12px 0 0"><b>'+vd+'</b></p>'+
+    '<p class="small muted" style="margin:8px 0 0">Comptes : créés par un visiteur du test (une fois par appareil). Plans : plans remplis. En B, un compte peut exister sans plan : regarde aussi cette colonne. Les visiteurs venus d’Instagram gardent leur version en passant dans Safari.</p>';
+  return {sub:tot+' visiteur'+(tot>1?'s':'')+' · B meilleur : '+pc+' % de chances',html:html};
+}
 function vAdmin(){
   var h=topbar('Propriétaire','Suivi de l’app',false,'more');
   if(!acct())return h+emptyState('info','Connexion requise','Connecte-toi avec le compte propriétaire pour voir le suivi.','','');
@@ -401,6 +434,7 @@ function vAdmin(){
     '<div class="adm-g" style="margin-top:0">'+c(t.users,'Comptes')+c(t.withPlan,'Avec un plan')+c(t.active7,'Actifs 7 jours')+c(t.active30,'Actifs 30 jours')+c(t.new7,'Nouveaux 7 jours')+c(t.new30,'Nouveaux 30 jours')+
     (t.installed!=null?c(t.installed,'App installée')+c(t.garmin,'Garmin connecté')+c(t.sent,'Séances envoyées vers la montre'):'')+'</div>'+
     (adminErr?'<p class="small muted" style="margin:12px 0 0">Dernière mise à jour impossible : '+esc(adminErr)+'</p>':''),true);
+  if(AB.k&&adminEv){var ab=admAb(adminEv.ab);h+=admFoldHtml('adm-ab','Test A/B : compte dès l’arrivée',ab.sub,ab.html,true);}
   h+=admPerHtml();
   var sp=admSpan();h+=admAnalytics(adminD,adminEv,sp.days,Date.now(),sp.end,admPerLbl());
   var nloc=(adminD.users||[]).filter(function(u){return !u.owner&&u.loc;}).length;

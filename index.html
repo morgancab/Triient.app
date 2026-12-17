@@ -855,6 +855,7 @@ details.mf .card{background:var(--card2);box-shadow:none}
 .rperso{margin:0 0 20px}
 .rperso .fbody>.rsec:last-child{margin-bottom:0}
 .ld-fine{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--t3)}
+.ld-cl{margin:0 0 14px;font-size:15px;line-height:22px;color:var(--t2)}   /* test A/B, version B : la phrase au-dessus du bouton Google */
 .ld-or{display:flex;align-items:center;gap:12px;margin:20px 0 12px;font-size:13px;color:var(--t3)}
 .ld-or::before,.ld-or::after{content:'';flex:1;height:1px;background:var(--brd)}
 .ld-show{width:100%;margin:32px 0 0}
@@ -3203,6 +3204,7 @@ function renderLoginStep(){
   var vw=document.getElementById('view'),cfg=pubCfg,c=state.ui.pendingRace,rd=parseISO(c.date),F=FORMATS[c.format]||{};
   try{document.body.classList.add('setup');}catch(e){}
   vw.className='';gateShown=true;
+  if(/[?&]ab=/.test(location.search||''))abVar();   // arrivée depuis Instagram avec son plan : la version du test A/B suit
   var btn=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Impossible de joindre le serveur. Vérifie ta connexion.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" style="display:flex;justify-content:center;width:100%"></div></div>';
   var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';},app=inAppName(),hand=!!app&&!state.ui.stayIn;
   // dans Instagram : l'adresse porte le plan, pour que « Ouvrir dans le navigateur externe » l'emporte aussi
@@ -3224,8 +3226,11 @@ function renderLoginStep(){
    On fait donc passer la personne dans Safari / Chrome AVEC son plan (lien ?plan=…, voir planUnpack) : elle n'a rien à refaire.
    « Continuer dans Instagram » garde l'ancien écran (bouton Google), pour qui y tient. */
 function planHandoffLink(){
-  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'';
-  return appLink()+(VISIT||pk?'?':'')+(VISIT?'visiteur':'')+(VISIT&&pk?'&':'')+(pk?'plan='+pk:'');
+  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'',x=state.ui.ab,q=[];
+  if(VISIT)q.push('visiteur');
+  if(pk)q.push('plan='+pk);
+  if(x&&x.k===AB.k&&!acct())q.push('ab='+x.v+'h');   // test A/B : la personne garde sa version dans Safari / Chrome, sans être recomptée
+  return appLink()+(q.length?'?'+q.join('&'):'');
 }
 function handoffHtml(app,c){
   var ios=isIOS(),br=ios?'Safari':'Chrome',meta=app==='Instagram'||app==='Facebook'||app==='Messenger',nm=app==='app'?'Cette appli':app;
@@ -3264,8 +3269,18 @@ function renderGate(){
   var vw=document.getElementById('view'),cfg=pubCfg,ready=cfg&&!cfg.err&&cfg.googleClientId,body;
   try{document.body.classList.add('setup','gating');}catch(e){}
   vw.className='';gateShown=true;
+  var vB=abVar()==='B';   // test A/B (voir abVar) : B = compte Google dès l'arrivée, avant la course
   if(!gateTracked){gateTracked=true;trackOnce('gate_view',srcOf());}   // dès l'affichage, même si le serveur n'a pas encore répondu (avant le 27/11 : après sa réponse)
-  body=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Connexion impossible pour l’instant.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" data-theme="filled_black" style="display:flex;justify-content:center;width:100%"></div></div>';
+  body=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Connexion impossible pour l’instant.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" data-theme="'+(vB?'outline':'filled_black')+'" style="display:flex;justify-content:center;width:100%"></div></div>';
+  // première question : la course (A), ou le compte (B). Version B dans Instagram : la connexion Google n'y marche pas, on passe d'abord dans Safari / Chrome
+  var app=inAppName(),ios=isIOS(),cta=!vB?'<div class="ld-cta" id="g-cta"><input class="tinp ld-qi" id="ld-q" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta course : nom ou ville (ex. Nice, Embrun)" aria-label="Ta course" value="'+esc((raceDraft&&raceDraft.name)||'')+'">'+
+        '<div id="ld-res">'+(raceDraft?raceResultsHtml(raceDraft,true):'')+'</div><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
+        '<p class="ld-fine">Gratuit · sans pub</p></div>':
+    app?'<div class="ld-cta" id="g-cta"><p class="ld-cl">Crée ton compte dans '+(ios?'Safari':'Chrome')+', puis choisis ta course : ton plan est prêt en 1 minute.</p>'+
+        (ios?'<button class="btn pri ld-go" data-act="inappcopy">Copier le lien pour Safari</button>':'<button class="btn pri ld-go" data-act="inappopen">Ouvrir dans Chrome</button>')+
+        '<p class="ld-fine">La connexion Google ne marche pas dans '+esc(app==='app'?'cette appli':app)+'.<br>Gratuit · sans mot de passe · sans pub</p></div>':
+    '<div class="ld-cta" id="g-cta"><p class="ld-cl">Crée ton compte, puis choisis ta course : ton plan est prêt en 1 minute.</p>'+body+
+        '<p class="ld-fine">Gratuit · sans mot de passe · sans pub<br>Déjà un compte ? Le même bouton te reconnecte.</p></div>';
   /* Page d'accueil (passe « unslop ») : chrome sobre sur le noir de la marque. Le vert ne vit que dans le bouton principal, « TRI »
      et la séance faite, que la vague du logo (la ligne d'eau) marque aussi. La police condensée italique de la charte est réservée au
      logo et au titre. Téléphone : une colonne sous la photo. Ordinateur : texte à gauche, photo et semaine type à droite. */
@@ -3281,9 +3296,7 @@ function renderGate(){
       // page volontairement simple : un message, un seul bouton ; la connexion des comptes existants est en bas de page
       '<p class="ld-s">Ton plan de triathlon sur mesure, du&nbsp;sprint à&nbsp;l’Ironman</p>'+
       // première question dès l'accueil : les suggestions s'affichent ici (le clavier reste ouvert) ; toucher une course ou « Créer mon plan » ouvre le formulaire déjà rempli
-      '<div class="ld-cta" id="g-cta"><input class="tinp ld-qi" id="ld-q" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta course : nom ou ville (ex. Nice, Embrun)" aria-label="Ta course" value="'+esc((raceDraft&&raceDraft.name)||'')+'">'+
-        '<div id="ld-res">'+(raceDraft?raceResultsHtml(raceDraft,true):'')+'</div><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
-        '<p class="ld-fine">Gratuit · sans pub</p></div>'+
+      cta+
     '</div><div class="ld-show"><div class="ld-photo" role="img" aria-label="'+photo+'"></div>'+
       '<div class="ld-demo" aria-label="Exemple de semaine"><div class="ld-dh"><b>Semaine 6</b><span>Développement</span><em>Exemple</em></div>'+
         demo('swim','swim','Mardi','Natation · Technique','45 min · 2,1 km','<span class="ld-st ok">'+wave('ld-ok')+'Fait</span>')+
@@ -3294,8 +3307,9 @@ function renderGate(){
     '<ul class="ld-feat">'+feat('race','Toutes les distances','Du sprint à l’Ironman')+
       feat('watch','Sur ta montre Garmin','Tes séances arrivent sur ta montre')+
       feat('week','Au rythme de ta vie','Vacances, blessures, semaines chargées : le plan s’adapte')+'</ul>'+
-    '<div class="ld-end"><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button></div>'+
-    '<div class="ld-acc" id="g-login"><div class="ld-or">Déjà un compte ?</div>'+body+'</div>'+
+    (vB?'<div class="ld-end"><button class="btn pri ld-go" data-act="abtop">Créer mon compte</button></div>':   // B : un seul bouton Google, en haut
+      '<div class="ld-end"><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button></div>'+
+      '<div class="ld-acc" id="g-login"><div class="ld-or">Déjà un compte ?</div>'+body+'</div>')+
     '<button class="lnk ld-legal" data-act="legal">Mentions légales et confidentialité</button>'+
   '</div></div>';
   if(ready)setTimeout(acctRenderBtn,60);
@@ -3382,7 +3396,7 @@ function acctLogin(credential){
       if(!j.ok)throw new Error(j.error||'Connexion refusée');
       state.ui.acct={token:j.token,email:j.user.email,name:j.user.name,v:0,t:0,sig:'',paused:false};save0();
       track('login',j.user.isNew?'nouveau':'');
-      if(j.user.isNew)track('signup',srcOf());   // compte créé à l'instant
+      if(j.user.isNew){track('signup',srcOf());abTrack('compte');}   // compte créé à l'instant
       return acctAfterLogin();
     }).catch(function(e){toast('Connexion impossible : '+(((e&&e.message)==='Failed to fetch')?'serveur injoignable':((e&&e.message)||e)));});
 }
@@ -3581,6 +3595,32 @@ function track(name,prop){
     fetch(url,{method:'POST',body:body,keepalive:true,mode:'no-cors'}).catch(function(){});
   }catch(e){}
 }
+/* ---------- Test A/B ----------
+   AB.k : nom du test en cours (vide = aucun test, tout le monde a le parcours A). Test « c1 », lancé le 17/12/2026 :
+     A = parcours actuel : la course d'abord (« Ton plan est prêt »), le compte Google à la fin ;
+     B = compte Google dès la page d'accueil, puis le formulaire « Ta course ».
+   La version est tirée au sort (une chance sur deux) à la première arrivée sur la page d'accueil, puis gardée sur l'appareil.
+   Seuls les nouveaux visiteurs entrent dans le test : pas ceux qui avaient déjà vu l'accueil avant, ni les personnes connectées.
+   Compteurs anonymes « ab » (test:version:étape), une fois par appareil : vue (page d'accueil), compte (compte créé), plan (plan créé).
+   Le lien vers Safari / Chrome (depuis Instagram) emporte la version (« ab=Bh ») : la personne garde sa version, sans être comptée deux fois.
+   ?ab=A ou ?ab=B dans l'adresse force une version (pour la voir). Résultats : bloc « Test A/B » du suivi. */
+var AB={k:'c1',since:'2026-12-17'};
+function abVar(){
+  var u=state.ui,x=u.ab,m;
+  if(!AB.k)return '';
+  m=/[?&]ab=([AB])(h?)(?:&|$)/.exec(location.search||'');
+  if(m){try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])ab=[ABh]+&?/,'$1').replace(/[?&]$/,'')+location.hash);}catch(e){}}
+  if(m&&!(x&&x.k===AB.k&&x.v===m[1])){u.ab={k:AB.k,v:m[1]};if(m[2])u.ab.h=1;save0();if(!m[2])abTrack('vue');return m[1];}
+  if(x&&x.k===AB.k)return x.v;
+  if(DEV||/^file:/.test(location.protocol)||acct()||(u.tk&&u.tk.gate_view))return '';   // déjà venu avant le test, ou connecté : hors test
+  u.ab={k:AB.k,v:Math.random()<0.5?'A':'B'};save0();abTrack('vue');
+  return u.ab.v;
+}
+function abTrack(step){
+  var x=state.ui.ab;if(!x||x.k!==AB.k)return;
+  var tk=state.ui.tk||(state.ui.tk={}),id='ab_'+step;if(tk[id])return;tk[id]=1;save0();
+  track('ab',x.k+':'+x.v.toLowerCase()+':'+step);
+}
 var adminStats=null;
 function loadAdminStats(){
   if(!state.sv||!state.sv.url||!state.sv.key)return;
@@ -3734,6 +3774,7 @@ function saveRace(){
     state.done={};state.links={};state.ui.missed={};state.ui.away=[];state.ui.sent={};state.ui.race={};state.ui.welcomed=undefined;
   }
   (SETUP?trackOnce:track)(SETUP?'plan_created':'plan_changed',cls+'|'+nsess+'s|l'+d.level);
+  if(SETUP)abTrack('plan');
   if(SETUP&&d.watch)watchSet(d.watch);
   if(SETUP&&loginOn()){state.ui.pendingRace=cfg;save();trackOnce('login_step',srcOf());window.scrollTo(0,0);location.reload();return;}   // rechargé : le plan de cette course est calculé pour l'aperçu
   state.race=cfg;save();location.reload();
@@ -4848,7 +4889,7 @@ function admAnalytics(D,E,days,now,end,perLbl){
     var steps=[['Page d’accueil vue',t('gate_view')],['« Créer mon plan » touché',t('guest_start')],['Formulaire « Ta course » ouvert',t('setup_view')],['Plan rempli',t('plan_created')],['Compte créé',newN]],top=Math.max(steps[0][1],1);
     var fun=steps.map(function(st,i){var prev=i?steps[i-1][1]:0;return prRow(st[0],st[1]+(i&&prev?' · '+admPct(st[1],prev)+' %':''),Math.round(st[1]/top*100));}).join('');
     fun+='<div class="adm-g" style="margin-top:6px">'+tile(admPct(newN,steps[0][1])+' %','Visiteur → compte')+tile(admPct(newN,t('plan_created'))+' %','Plan rempli → compte')+'</div>'+
-      '<p class="small muted" style="margin:10px 0 0">Le pourcentage de chaque ligne est calculé par rapport à l’étape précédente. Les étapes viennent des compteurs anonymes (un visiteur qui recharge la page compte plusieurs fois), la dernière vient des comptes.</p>';
+      '<p class="small muted" style="margin:10px 0 0">Le pourcentage de chaque ligne est calculé par rapport à l’étape précédente. Les étapes viennent des compteurs anonymes, une fois par appareil (un visiteur qui recharge la page ne compte qu’une fois, mais iPhone puis ordinateur comptent deux fois) ; la dernière vient des comptes.</p>';
     // Par source (depuis le 27 novembre 2026) : d'où viennent les visiteurs, et lesquelles de ces sources amènent des comptes
     var tq0=E.top||{},srcs={};
     ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var r=srcs[x[0]]||(srcs[x[0]]=[0,0,0,0]);r[i]+=x[1];});});
@@ -5049,6 +5090,39 @@ function admMapInit(){
   }).catch(function(){el.innerHTML='<p class="small muted" style="padding:14px;margin:0">Carte indisponible : pas de connexion.</p>';});
 }
 document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute('data-fold')==='adm-carte'&&d.open)setTimeout(admMapInit,0);},true);
+/* ---------- Test A/B (voir AB et abVar) ----------
+   Comparaison bayésienne du taux « visiteur → compte » : pour chaque version, loi a posteriori Beta(1 + comptes, 1 + visiteurs sans compte),
+   et probabilité exacte que B fasse mieux que A (formule d'Evan Miller). Avec peu de visiteurs, elle reste proche de 50 % et bouge à mesure
+   que les visiteurs arrivent : plus parlant qu'un « significatif / pas significatif » qui resterait vide des mois avec ce trafic. */
+function lgam(x){   // logarithme de la fonction gamma (approximation de Lanczos)
+  var c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgam(1-x);
+  x-=1;var a=c[0],t=x+7.5;for(var i=1;i<9;i++)a+=c[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+function lbeta(a,b){return lgam(a)+lgam(b)-lgam(a+b);}
+function abProb(cA,nA,cB,nB){   // P(taux B > taux A)
+  var aA=1+cA,bA=1+Math.max(0,nA-cA),aB=1+cB,bB=1+Math.max(0,nB-cB),s=0;
+  for(var i=0;i<aB;i++)s+=Math.exp(lbeta(aA+i,bA+bB)-Math.log(bB+i)-lbeta(1+i,bB)-lbeta(aA,bA));
+  return Math.min(1,Math.max(0,s));
+}
+// visiteurs par version pour voir nettement un taux qui double (test à 5 %, puissance 80 %), à partir du taux de A (3 % tant qu'il est inconnu)
+function abNeed(p){p=p>0?Math.min(p,0.45):0.03;var q=2*p;return Math.ceil(7.85*(p*(1-p)+q*(1-q))/((q-p)*(q-p)));}
+function admAb(ab){
+  var N=(ab&&ab.n)||{},g=function(v,s){return N[AB.k+':'+v+':'+s]||0;};
+  var d=[['a','A','course d’abord'],['b','B','compte d’abord']].map(function(x){return {k:x[1],lbl:x[2],v:g(x[0],'vue'),c:g(x[0],'compte'),p:g(x[0],'plan')};}),A=d[0],B=d[1];
+  var first=parseISO((ab&&ab.first&&ab.first[AB.k])||AB.since),intro='<p class="small muted" style="margin:0 0 10px"><b>A</b> : parcours actuel, la course d’abord et le compte à la fin. <b>B</b> : compte Google dès l’arrivée, puis la course. Chaque nouveau visiteur reçoit une version au hasard et la garde. Depuis le '+esc(fmtDay(first))+', quelle que soit la période choisie plus bas.</p>';
+  if(!A.v&&!B.v)return {sub:'en attente',html:intro+'<p class="small muted" style="margin:0">Aucun visiteur dans le test pour l’instant : les chiffres arrivent avec les prochains visiteurs.</p>'};
+  var pr=abProb(A.c,A.v,B.c,B.v),pc=Math.round(pr*100),tot=A.v+B.v,need=abNeed(A.v?A.c/A.v:0),have=Math.min(A.v,B.v);
+  var td=function(v,b){return '<td style="padding:7px 0 7px 8px;text-align:'+(b?'left':'right;white-space:nowrap')+';border-top:1px solid var(--brd)">'+v+'</td>';};
+  var vd=tot<30?'Trop tôt pour conclure : moins de 30 visiteurs dans le test.':pr>=0.95?'B (compte dès l’arrivée) fait très probablement mieux.':pr<=0.05?'A (parcours actuel) fait très probablement mieux.':pr>=0.8?'Tendance en faveur de B, pas encore sûre.':pr<=0.2?'Tendance en faveur de A, pas encore sûre.':'Pas de différence nette pour l’instant.';
+  var html=intro+'<table style="width:100%;font-size:13.5px;border-collapse:collapse;font-variant-numeric:tabular-nums"><tr style="color:var(--t2);font-size:12px">'+td('Version',1)+td('Visiteurs')+td('<b>Comptes</b>')+td('Taux')+td('Plans')+'</tr>'+
+    d.map(function(x){return '<tr>'+td('<b>'+x.k+'</b> <span class="muted">'+esc(x.lbl)+'</span>',1)+td(x.v)+td('<b>'+x.c+'</b>')+td(admPct(x.c,x.v)+' %')+td(x.p)+'</tr>';}).join('')+'</table>'+
+    '<div class="adm-g" style="margin-top:12px"><div class="adm-c"><b>'+pc+' %</b><span>Probabilité que B amène plus de comptes que A</span></div><div class="adm-c"><b>'+have+' / '+need+'</b><span>Visiteurs par version pour voir nettement un taux qui double</span></div></div>'+
+    '<p style="margin:12px 0 0"><b>'+vd+'</b></p>'+
+    '<p class="small muted" style="margin:8px 0 0">Comptes : créés par un visiteur du test (une fois par appareil). Plans : plans remplis. En B, un compte peut exister sans plan : regarde aussi cette colonne. Les visiteurs venus d’Instagram gardent leur version en passant dans Safari.</p>';
+  return {sub:tot+' visiteur'+(tot>1?'s':'')+' · B meilleur : '+pc+' % de chances',html:html};
+}
 function vAdmin(){
   var h=topbar('Propriétaire','Suivi de l’app',false,'more');
   if(!acct())return h+emptyState('info','Connexion requise','Connecte-toi avec le compte propriétaire pour voir le suivi.','','');
@@ -5061,6 +5135,7 @@ function vAdmin(){
     '<div class="adm-g" style="margin-top:0">'+c(t.users,'Comptes')+c(t.withPlan,'Avec un plan')+c(t.active7,'Actifs 7 jours')+c(t.active30,'Actifs 30 jours')+c(t.new7,'Nouveaux 7 jours')+c(t.new30,'Nouveaux 30 jours')+
     (t.installed!=null?c(t.installed,'App installée')+c(t.garmin,'Garmin connecté')+c(t.sent,'Séances envoyées vers la montre'):'')+'</div>'+
     (adminErr?'<p class="small muted" style="margin:12px 0 0">Dernière mise à jour impossible : '+esc(adminErr)+'</p>':''),true);
+  if(AB.k&&adminEv){var ab=admAb(adminEv.ab);h+=admFoldHtml('adm-ab','Test A/B : compte dès l’arrivée',ab.sub,ab.html,true);}
   h+=admPerHtml();
   var sp=admSpan();h+=admAnalytics(adminD,adminEv,sp.days,Date.now(),sp.end,admPerLbl());
   var nloc=(adminD.users||[]).filter(function(u){return !u.owner&&u.loc;}).length;
@@ -5169,6 +5244,7 @@ document.addEventListener('click',function(e){
   else if(a==='gateretry'){pubCfg=null;render(false);loadPubCfg();}
   else if(a==='editpending'){delete state.ui.pendingRace;save();window.scrollTo(0,0);render(false);}
   else if(a==='gateguest'){state.ui.guest=Date.now();save();trackOnce('guest_start',srcOf());window.scrollTo(0,0);render(false);}
+  else if(a==='abtop'){var gc=document.getElementById('g-cta');if(gc)gc.scrollIntoView({behavior:'smooth',block:'center'});}   // test A/B, version B : remonte au bouton Google
   else if(a==='gatetop'){var gc=document.getElementById('g-cta');if(gc)gc.scrollIntoView({behavior:'smooth',block:'center'});}
   else if(a==='acctsave'){var ac=acct();if(ac){if(ac.conflict&&!confirm('Écraser la version du compte avec les données de cet appareil ?'))return;ac.paused=false;ac.conflict=false;acctForce();}}
   else if(a==='acctexport')acctExport();
@@ -6488,7 +6564,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,AB:AB,abVar:abVar,abProb:abProb,abNeed:abNeed,admAb:admAb,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

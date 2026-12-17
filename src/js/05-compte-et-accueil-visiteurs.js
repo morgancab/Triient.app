@@ -297,6 +297,7 @@ function renderLoginStep(){
   var vw=document.getElementById('view'),cfg=pubCfg,c=state.ui.pendingRace,rd=parseISO(c.date),F=FORMATS[c.format]||{};
   try{document.body.classList.add('setup');}catch(e){}
   vw.className='';gateShown=true;
+  if(/[?&]ab=/.test(location.search||''))abVar();   // arrivée depuis Instagram avec son plan : la version du test A/B suit
   var btn=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Impossible de joindre le serveur. Vérifie ta connexion.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" style="display:flex;justify-content:center;width:100%"></div></div>';
   var row=function(k,v){return '<div><span>'+k+'</span><b>'+esc(v)+'</b></div>';},app=inAppName(),hand=!!app&&!state.ui.stayIn;
   // dans Instagram : l'adresse porte le plan, pour que « Ouvrir dans le navigateur externe » l'emporte aussi
@@ -318,8 +319,11 @@ function renderLoginStep(){
    On fait donc passer la personne dans Safari / Chrome AVEC son plan (lien ?plan=…, voir planUnpack) : elle n'a rien à refaire.
    « Continuer dans Instagram » garde l'ancien écran (bouton Google), pour qui y tient. */
 function planHandoffLink(){
-  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'';
-  return appLink()+(VISIT||pk?'?':'')+(VISIT?'visiteur':'')+(VISIT&&pk?'&':'')+(pk?'plan='+pk:'');
+  var p=state.ui.pendingRace,pk=p&&!acct()?planPack(p):'',x=state.ui.ab,q=[];
+  if(VISIT)q.push('visiteur');
+  if(pk)q.push('plan='+pk);
+  if(x&&x.k===AB.k&&!acct())q.push('ab='+x.v+'h');   // test A/B : la personne garde sa version dans Safari / Chrome, sans être recomptée
+  return appLink()+(q.length?'?'+q.join('&'):'');
 }
 function handoffHtml(app,c){
   var ios=isIOS(),br=ios?'Safari':'Chrome',meta=app==='Instagram'||app==='Facebook'||app==='Messenger',nm=app==='app'?'Cette appli':app;
@@ -358,8 +362,18 @@ function renderGate(){
   var vw=document.getElementById('view'),cfg=pubCfg,ready=cfg&&!cfg.err&&cfg.googleClientId,body;
   try{document.body.classList.add('setup','gating');}catch(e){}
   vw.className='';gateShown=true;
+  var vB=abVar()==='B';   // test A/B (voir abVar) : B = compte Google dès l'arrivée, avant la course
   if(!gateTracked){gateTracked=true;trackOnce('gate_view',srcOf());}   // dès l'affichage, même si le serveur n'a pas encore répondu (avant le 27/11 : après sa réponse)
-  body=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Connexion impossible pour l’instant.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" data-theme="filled_black" style="display:flex;justify-content:center;width:100%"></div></div>';
+  body=!cfg?'<div class="g-gbox w"><span class="g-wait">Connexion au serveur…</span></div>':cfg.err?'<p class="small muted" style="margin:0 0 8px">Connexion impossible pour l’instant.</p><button class="btn" data-act="gateretry">Réessayer</button>':'<div class="g-gbox"><div id="g-btn" data-theme="'+(vB?'outline':'filled_black')+'" style="display:flex;justify-content:center;width:100%"></div></div>';
+  // première question : la course (A), ou le compte (B). Version B dans Instagram : la connexion Google n'y marche pas, on passe d'abord dans Safari / Chrome
+  var app=inAppName(),ios=isIOS(),cta=!vB?'<div class="ld-cta" id="g-cta"><input class="tinp ld-qi" id="ld-q" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta course : nom ou ville (ex. Nice, Embrun)" aria-label="Ta course" value="'+esc((raceDraft&&raceDraft.name)||'')+'">'+
+        '<div id="ld-res">'+(raceDraft?raceResultsHtml(raceDraft,true):'')+'</div><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
+        '<p class="ld-fine">Gratuit · sans pub</p></div>':
+    app?'<div class="ld-cta" id="g-cta"><p class="ld-cl">Crée ton compte dans '+(ios?'Safari':'Chrome')+', puis choisis ta course : ton plan est prêt en 1 minute.</p>'+
+        (ios?'<button class="btn pri ld-go" data-act="inappcopy">Copier le lien pour Safari</button>':'<button class="btn pri ld-go" data-act="inappopen">Ouvrir dans Chrome</button>')+
+        '<p class="ld-fine">La connexion Google ne marche pas dans '+esc(app==='app'?'cette appli':app)+'.<br>Gratuit · sans mot de passe · sans pub</p></div>':
+    '<div class="ld-cta" id="g-cta"><p class="ld-cl">Crée ton compte, puis choisis ta course : ton plan est prêt en 1 minute.</p>'+body+
+        '<p class="ld-fine">Gratuit · sans mot de passe · sans pub<br>Déjà un compte ? Le même bouton te reconnecte.</p></div>';
   /* Page d'accueil (passe « unslop ») : chrome sobre sur le noir de la marque. Le vert ne vit que dans le bouton principal, « TRI »
      et la séance faite, que la vague du logo (la ligne d'eau) marque aussi. La police condensée italique de la charte est réservée au
      logo et au titre. Téléphone : une colonne sous la photo. Ordinateur : texte à gauche, photo et semaine type à droite. */
@@ -375,9 +389,7 @@ function renderGate(){
       // page volontairement simple : un message, un seul bouton ; la connexion des comptes existants est en bas de page
       '<p class="ld-s">Ton plan de triathlon sur mesure, du&nbsp;sprint à&nbsp;l’Ironman</p>'+
       // première question dès l'accueil : les suggestions s'affichent ici (le clavier reste ouvert) ; toucher une course ou « Créer mon plan » ouvre le formulaire déjà rempli
-      '<div class="ld-cta" id="g-cta"><input class="tinp ld-qi" id="ld-q" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta course : nom ou ville (ex. Nice, Embrun)" aria-label="Ta course" value="'+esc((raceDraft&&raceDraft.name)||'')+'">'+
-        '<div id="ld-res">'+(raceDraft?raceResultsHtml(raceDraft,true):'')+'</div><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button>'+
-        '<p class="ld-fine">Gratuit · sans pub</p></div>'+
+      cta+
     '</div><div class="ld-show"><div class="ld-photo" role="img" aria-label="'+photo+'"></div>'+
       '<div class="ld-demo" aria-label="Exemple de semaine"><div class="ld-dh"><b>Semaine 6</b><span>Développement</span><em>Exemple</em></div>'+
         demo('swim','swim','Mardi','Natation · Technique','45 min · 2,1 km','<span class="ld-st ok">'+wave('ld-ok')+'Fait</span>')+
@@ -388,8 +400,9 @@ function renderGate(){
     '<ul class="ld-feat">'+feat('race','Toutes les distances','Du sprint à l’Ironman')+
       feat('watch','Sur ta montre Garmin','Tes séances arrivent sur ta montre')+
       feat('week','Au rythme de ta vie','Vacances, blessures, semaines chargées : le plan s’adapte')+'</ul>'+
-    '<div class="ld-end"><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button></div>'+
-    '<div class="ld-acc" id="g-login"><div class="ld-or">Déjà un compte ?</div>'+body+'</div>'+
+    (vB?'<div class="ld-end"><button class="btn pri ld-go" data-act="abtop">Créer mon compte</button></div>':   // B : un seul bouton Google, en haut
+      '<div class="ld-end"><button class="btn pri ld-go" data-act="gateguest">Créer mon plan</button></div>'+
+      '<div class="ld-acc" id="g-login"><div class="ld-or">Déjà un compte ?</div>'+body+'</div>')+
     '<button class="lnk ld-legal" data-act="legal">Mentions légales et confidentialité</button>'+
   '</div></div>';
   if(ready)setTimeout(acctRenderBtn,60);
@@ -476,7 +489,7 @@ function acctLogin(credential){
       if(!j.ok)throw new Error(j.error||'Connexion refusée');
       state.ui.acct={token:j.token,email:j.user.email,name:j.user.name,v:0,t:0,sig:'',paused:false};save0();
       track('login',j.user.isNew?'nouveau':'');
-      if(j.user.isNew)track('signup',srcOf());   // compte créé à l'instant
+      if(j.user.isNew){track('signup',srcOf());abTrack('compte');}   // compte créé à l'instant
       return acctAfterLogin();
     }).catch(function(e){toast('Connexion impossible : '+(((e&&e.message)==='Failed to fetch')?'serveur injoignable':((e&&e.message)||e)));});
 }

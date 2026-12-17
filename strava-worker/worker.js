@@ -537,7 +537,7 @@ async function pubSync(req, url, env) {
    Compteurs agrégés par jour dans D1 (table ev : jour, nom d'événement, propriété, total). Aucun identifiant, aucune adresse IP, aucun cookie :
    on ne peut pas retrouver une personne. Événements acceptés : liste blanche ci-dessous ; propriétés tronquées. Lecture : GET /api/admin/stats (clé propriétaire). */
 const EVENTS = new Set(['wiz_start', 'wiz_error', 'gate_view', 'guest_start', 'login_step', 'login', 'account_deleted', 'cloud_enabled', 'cloud_restore', 'open', 'install', 'setup_view', 'plan_created', 'plan_changed', 'race_pick', 'search_miss', 'garmin_connected', 'vol_adjust',
-  'inapp_view', 'inapp_action', 'install_card_view', 'install_click', 'install_accepted', 'install_dismissed', 'install_later', 'appinstalled', 'signup', 'plan_link', 'watch_pick']);
+  'inapp_view', 'inapp_action', 'install_card_view', 'install_click', 'install_accepted', 'install_dismissed', 'install_later', 'appinstalled', 'signup', 'plan_link', 'watch_pick', 'ab']);
 async function pubEvent(req, env) {
   if (!env.DB) return json({ ok: false }, 200);
   let b = null;
@@ -579,7 +579,14 @@ async function adminStats(url, env) {
     const q = "SELECT date(v.t / 1000, 'unixepoch') AS day, COUNT(DISTINCT v.user_id) AS n FROM visits v JOIN users u ON u.id = v.user_id WHERE v.t >= ? AND v.t < ?" + (own.length ? ' AND lower(u.email) NOT IN (' + own.map(() => '?').join(',') + ')' : '') + ' GROUP BY day';
     for (const r of (await env.DB.prepare(q).bind(Date.parse(since + 'T00:00:00Z'), Date.parse(until + 'T00:00:00Z') + 86400000, ...own).all()).results || []) acc[r.day] = r.n;
   } catch (e) { /* table visits absente */ }
-  return json({ ok: true, days, since, until, totals: tot, daily, top: ranked, acc });
+  // Tests A/B (compteurs « ab » : test:version:étape) : depuis le début de chaque test, quelle que soit la période demandée
+  const ab = { n: {}, first: {} };
+  for (const r of (await env.DB.prepare("SELECT prop, SUM(n) AS n, MIN(day) AS d FROM ev WHERE name = 'ab' GROUP BY prop").all()).results || []) {
+    ab.n[r.prop] = r.n;
+    const k = r.prop.split(':')[0];
+    if (!ab.first[k] || r.d < ab.first[k]) ab.first[k] = r.d;
+  }
+  return json({ ok: true, days, since, until, totals: tot, daily, top: ranked, acc, ab });
 }
 
 /* ---------- utilitaires ---------- */
