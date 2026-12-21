@@ -402,5 +402,7 @@ window.RACE_CAT=[
 ["The Brutal Extreme Triathlon","Llanberis","GB","full",9,{"date":"2027-09-18","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
 ["Sandman Triathlon & Duathlon","Newborough","GB","half",9,{"date":"2027-09-26","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
 ["Genève Triathlon","Geneva","CH","half",7,{"date":"2027-07-03","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
-["Cowman Triathlon","Emberton","GB","half",8,{"date":"2027-08-01","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}]
+["Cowman Triathlon","Emberton","GB","half",8,{"date":"2027-08-01","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (70.3 Europe)","rank":1}],
+["Challenge Al Mugheirah","Abu Dhabi","AE","full",1,{"date":"2027-01-30","note":"Date du site officiel de l’organisateur : à reconfirmer à l’inscription.","src":"Challenge Family","rank":3}],
+["IRONMAN Poreč Istria Croatia","Porec","HR","full",10,{"date":"2027-10-24","note":"Date relevée dans un calendrier : à confirmer sur le site officiel.","src":"SportsPal (distance complète Europe)","rank":1}]
 ];
