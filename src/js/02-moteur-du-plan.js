@@ -156,9 +156,12 @@ var T_TAPER=FMT.taper||1,KINDS=genKinds(NW,T_TAPER),REFP=refPlan(KINDS),REFW=REF
 /* Séances sport par sport (Plus → Ajuster mon entraînement) : CFG.sc = {swim, bike, run, brick, str}, nombre par semaine.
    Chaque sport prend ses colonnes dans l'ordre d'ajout : natation A, B, C ; vélo long, de semaine, d'endurance ; sortie longue, course de semaine,
    footing ; enchaînement (dès que le plan en prévoit) ; renfo A, B. Sans CFG.sc, le total du formulaire de course décide (colMask). */
-var SC_COLS={swim:[0,1,8,15,16],bike:[4,2,10,14,17],run:[6,3,9,12,13],brick:[5],str:[7,11]},SC_MAX={swim:5,bike:5,run:5,brick:1,str:2},SC_MIN={swim:1,bike:1,run:1,brick:0,str:0};
-function scMask(sc){var m=ALLM.map(function(){return 0;});Object.keys(SC_COLS).forEach(function(k){SC_COLS[k].slice(0,sc[k]||0).forEach(function(j){m[j]=1;});});return m;}
-function scTotal(sc){return Object.keys(SC_COLS).reduce(function(t,k){return t+(sc[k]||0);},0);}
+// Natation, vélo ou course peuvent être à 0 (pas de piscine, blessure, vélo en panne…) : il en faut au moins un des trois (voir vtScSet).
+// L'enchaînement demande du vélo et de la course : sans l'un des deux, il disparaît.
+var SC_COLS={swim:[0,1,8,15,16],bike:[4,2,10,14,17],run:[6,3,9,12,13],brick:[5],str:[7,11]},SC_MAX={swim:5,bike:5,run:5,brick:1,str:2},SC_MIN={swim:0,bike:0,run:0,brick:0,str:0};
+function scBrickOk(sc){return !!((sc.bike||0)&&(sc.run||0));}
+function scMask(sc){var m=ALLM.map(function(){return 0;});Object.keys(SC_COLS).forEach(function(k){if(k==='brick'&&!scBrickOk(sc))return;SC_COLS[k].slice(0,sc[k]||0).forEach(function(j){m[j]=1;});});return m;}
+function scTotal(sc){return Object.keys(SC_COLS).reduce(function(t,k){return t+(k==='brick'&&!scBrickOk(sc)?0:sc[k]||0);},0);}
 // répartition par défaut d'un total (celle de colMask, enchaînement compris)
 function scDefault(n){var m=colMask(n,[1,1,1,1,1,1,1,1]),o={};Object.keys(SC_COLS).forEach(function(k){o[k]=SC_COLS[k].filter(function(j){return m[j];}).length;});return o;}
 var NSESS0=Math.max(3,Math.min(SESS_MAX,CFG.sessions||8)),SC=CFG.sc||null,NSESS=SC?scTotal(SC):NSESS0;
@@ -619,6 +622,9 @@ function raceDays(){
       'Rien de nouveau le jour J : matériel, nutrition et allures éprouvés à l’entraînement'];
   var race=S('race',RNAME.toUpperCase(),'Jour J',0,lines,{sum:dn(RACE.swimM)+' · '+dn(RACE.bikeM)+' · '+dn(RACE.runM),goal:'Exécuter le plan : partir prudent, finir fort.',tip:'Tout le travail est fait. Profite de chaque kilomètre.'});
   var days=[[],[],[],[],[],[],[]],i;
+  // sport mis à 0 dans « Ajuster mon entraînement » : pas de séance de ce sport la semaine de course non plus (un jour vidé devient du repos)
+  var off=SC?['swim','bike','run'].filter(function(k){return !SC[k];}):[];
+  if(off.length)pre=pre.map(function(d){var k=d.filter(function(s){return off.indexOf(s.sp)<0;});return k.length?k:[restDay(0)];});
   for(i=0;i<6;i++){var di=rd-6+i;if(di>=0)days[di]=pre[i];}                      // le motif se cale sur le jour de course
   days[rd]=[race];
   for(i=rd+1;i<7;i++)days[i]=[S('rest','Repos complet','Récup',0,['Récupère : marche, hydratation, repas équilibrés, sommeil','Félicite-toi : le plus dur est fait'],{sum:'Récupération totale',goal:'Récupérer de la course.'})];

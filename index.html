@@ -1575,9 +1575,12 @@ var T_TAPER=FMT.taper||1,KINDS=genKinds(NW,T_TAPER),REFP=refPlan(KINDS),REFW=REF
 /* Séances sport par sport (Plus → Ajuster mon entraînement) : CFG.sc = {swim, bike, run, brick, str}, nombre par semaine.
    Chaque sport prend ses colonnes dans l'ordre d'ajout : natation A, B, C ; vélo long, de semaine, d'endurance ; sortie longue, course de semaine,
    footing ; enchaînement (dès que le plan en prévoit) ; renfo A, B. Sans CFG.sc, le total du formulaire de course décide (colMask). */
-var SC_COLS={swim:[0,1,8,15,16],bike:[4,2,10,14,17],run:[6,3,9,12,13],brick:[5],str:[7,11]},SC_MAX={swim:5,bike:5,run:5,brick:1,str:2},SC_MIN={swim:1,bike:1,run:1,brick:0,str:0};
-function scMask(sc){var m=ALLM.map(function(){return 0;});Object.keys(SC_COLS).forEach(function(k){SC_COLS[k].slice(0,sc[k]||0).forEach(function(j){m[j]=1;});});return m;}
-function scTotal(sc){return Object.keys(SC_COLS).reduce(function(t,k){return t+(sc[k]||0);},0);}
+// Natation, vélo ou course peuvent être à 0 (pas de piscine, blessure, vélo en panne…) : il en faut au moins un des trois (voir vtScSet).
+// L'enchaînement demande du vélo et de la course : sans l'un des deux, il disparaît.
+var SC_COLS={swim:[0,1,8,15,16],bike:[4,2,10,14,17],run:[6,3,9,12,13],brick:[5],str:[7,11]},SC_MAX={swim:5,bike:5,run:5,brick:1,str:2},SC_MIN={swim:0,bike:0,run:0,brick:0,str:0};
+function scBrickOk(sc){return !!((sc.bike||0)&&(sc.run||0));}
+function scMask(sc){var m=ALLM.map(function(){return 0;});Object.keys(SC_COLS).forEach(function(k){if(k==='brick'&&!scBrickOk(sc))return;SC_COLS[k].slice(0,sc[k]||0).forEach(function(j){m[j]=1;});});return m;}
+function scTotal(sc){return Object.keys(SC_COLS).reduce(function(t,k){return t+(k==='brick'&&!scBrickOk(sc)?0:sc[k]||0);},0);}
 // répartition par défaut d'un total (celle de colMask, enchaînement compris)
 function scDefault(n){var m=colMask(n,[1,1,1,1,1,1,1,1]),o={};Object.keys(SC_COLS).forEach(function(k){o[k]=SC_COLS[k].filter(function(j){return m[j];}).length;});return o;}
 var NSESS0=Math.max(3,Math.min(SESS_MAX,CFG.sessions||8)),SC=CFG.sc||null,NSESS=SC?scTotal(SC):NSESS0;
@@ -2038,6 +2041,9 @@ function raceDays(){
       'Rien de nouveau le jour J : matériel, nutrition et allures éprouvés à l’entraînement'];
   var race=S('race',RNAME.toUpperCase(),'Jour J',0,lines,{sum:dn(RACE.swimM)+' · '+dn(RACE.bikeM)+' · '+dn(RACE.runM),goal:'Exécuter le plan : partir prudent, finir fort.',tip:'Tout le travail est fait. Profite de chaque kilomètre.'});
   var days=[[],[],[],[],[],[],[]],i;
+  // sport mis à 0 dans « Ajuster mon entraînement » : pas de séance de ce sport la semaine de course non plus (un jour vidé devient du repos)
+  var off=SC?['swim','bike','run'].filter(function(k){return !SC[k];}):[];
+  if(off.length)pre=pre.map(function(d){var k=d.filter(function(s){return off.indexOf(s.sp)<0;});return k.length?k:[restDay(0)];});
   for(i=0;i<6;i++){var di=rd-6+i;if(di>=0)days[di]=pre[i];}                      // le motif se cale sur le jour de course
   days[rd]=[race];
   for(i=rd+1;i<7;i++)days[i]=[S('rest','Repos complet','Récup',0,['Récupère : marche, hydratation, repas équilibrés, sommeil','Félicite-toi : le plus dur est fait'],{sum:'Récupération totale',goal:'Récupérer de la course.'})];
@@ -4227,13 +4233,37 @@ function vtChart(sp,V){
   return h;
 }
 function vtRo(sp){return vtMod(sp)?'<span>Semaine par semaine</span><span class="vt-lg"><i class="f"></i>ton réglage<i class="g"></i>par défaut</span>':'<span>Ta progression semaine par semaine</span><span>touche une barre</span>';}
+// Séances d'un sport : de 0 au maximum. Il reste toujours au moins une séance de natation, vélo ou course ;
+// sans vélo ou sans course, plus d'enchaînement ; un sport mis à 0 perd aussi son réglage d'heures.
+var VT_END=['swim','bike','run'];
+function vtCanDec(k){var sc=vtDraft.sc,n=sc[k]||0;if(n<=SC_MIN[k])return false;return VT_END.indexOf(k)<0||n>1||VT_END.some(function(o){return o!==k&&(sc[o]||0)>0;});}
+function vtCanInc(k){return (vtDraft.sc[k]||0)<SC_MAX[k]&&(k!=='brick'||scBrickOk(vtDraft.sc));}
+function vtScSet(k,dv){
+  var sc=vtDraft.sc;
+  if(dv<0?!vtCanDec(k):!vtCanInc(k))return false;
+  sc[k]=(sc[k]||0)+dv;
+  if(!scBrickOk(sc))sc.brick=0;
+  if(VT_END.indexOf(k)>=0&&!sc[k])vtDraft.vt[k]=null;
+  return true;
+}
+function vtSc(k,dv){if(vtScSet(k,dv)){vtPrep();renderVt();}}   // bouton − / +
 function vtStep(k,label,n,sub){
   return '<div class="vt-row"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><div class="vt-step">'+
-    '<button data-act="vtsc" data-k="'+k+'" data-v="-1" aria-label="Une séance de moins"'+(n<=SC_MIN[k]?' disabled':'')+'>−</button><b>'+n+'</b>'+
-    '<button data-act="vtsc" data-k="'+k+'" data-v="1" aria-label="Une séance de plus"'+(n>=SC_MAX[k]?' disabled':'')+'>+</button></div></div>';
+    '<button data-act="vtsc" data-k="'+k+'" data-v="-1" aria-label="Une séance de moins"'+(vtCanDec(k)?'':' disabled')+'>−</button><b>'+n+'</b>'+
+    '<button data-act="vtsc" data-k="'+k+'" data-v="1" aria-label="Une séance de plus"'+(vtCanInc(k)?'':' disabled')+'>+</button></div></div>';
+}
+// sport à 0 séance : la carte garde le compteur (pour en remettre) et rappelle ce que la course demande
+var VT_OFF={swim:['natation','de nage'],bike:['vélo','de vélo'],run:['course à pied','de course']};
+function vtOffCard(x){
+  var sp=x[0],o=VT_OFF[sp],dist=fk(RACE[sp+'M'])+' km';
+  return '<section class="vt-c vt-off sp-'+sp+'"><div class="vt-h"><span class="ad-ic sp-'+sp+'">'+ic(sp,20)+'</span><b>'+x[1]+'</b>'+
+    (vtMod(sp)?'<button class="vt-mod" data-act="vtdef" data-v="'+sp+'"><i></i>Laisser par défaut</button>':'<span class="vt-def">Par défaut</span>')+'</div>'+
+    vtStep(sp,'Séances par semaine',0)+
+    '<div class="vt-w i">'+ic('info',16)+'<span>Pas de '+o[0]+' dans ton plan. Ta course compte pourtant '+dist+' '+o[1]+' : si tu peux, garde au moins une séance par semaine, surtout les dernières semaines.</span></div></section>';
 }
 function vtCard(x,V){
-  var sp=x[0],d=vtDef(sp);if(!d)return '';
+  var sp=x[0];if(!(vtDraft.sc[sp]||0))return vtOffCard(x);
+  var d=vtDef(sp);if(!d)return '';
   var v=vtVal(sp),n=vtDraft.sc[sp],a=vtDraft.vt[sp]?spRange(V,sp):null,span=x[3]-x[2],st=span<=360?60:span<=600?120:180,tk='',t;
   for(t=st;t<=x[3];t+=st)if(t>x[2])tk+='<span style="--p:'+vtP(x,t)+'">'+(t/60)+'h</span>';
   var h='<section class="vt-c sp-'+sp+'"><div class="vt-h"><span class="ad-ic sp-'+sp+'">'+ic(sp,20)+'</span><b>'+x[1]+'</b>'+
@@ -4269,7 +4299,7 @@ function renderVt(){
   var sh=document.getElementById('sheet'),st=sh.scrollTop,V=vtPlan(),any=!!vtScOut()||!!vtCur();
   var b='<p class="vt-intro">Choisis tes séances et tes heures dans chaque sport. Glisse les ronds pour ton début de prépa et ton pic. Pour tout décaler d’un coup, glisse la poignée sous la barre.</p>'+
     vtWeek()+VT_UI.map(function(x){return vtCard(x,V);}).join('')+
-    '<section class="vt-c sp-str"><div class="vt-h"><span class="ad-ic sp-str">'+ic('str',20)+'</span><b>Autres séances</b></div>'+VT_XS.map(function(x){return vtStep(x[0],x[1],vtDraft.sc[x[0]]||0,x[2]);}).join('')+'</section>'+
+    '<section class="vt-c sp-str"><div class="vt-h"><span class="ad-ic sp-str">'+ic('str',20)+'</span><b>Autres séances</b></div>'+VT_XS.map(function(x){return vtStep(x[0],x[1],vtDraft.sc[x[0]]||0,x[0]==='brick'&&!scBrickOk(vtDraft.sc)?'demande du vélo et de la course':x[2]);}).join('')+'</section>'+
     '<p class="vt-note">Ton plan garde sa progression, ses semaines de décharge et son affûtage. Monte progressivement : une hausse brutale du volume est la première cause de blessure. Tes coches restent ; une séance retirée perd la sienne.</p>'+
     (any?'<button class="lnk vt-reset" data-act="vtreset">Tout remettre par défaut</button>':'')+
     '<div class="vt-bar" id="vt-bar">'+vtBarIn(V)+'</div>';
@@ -5492,9 +5522,9 @@ document.addEventListener('click',function(e){
   else if(a==='geartog'&&gearDraft){gearDraft[d.v]=!gearDraft[d.v];renderGear();}
   else if(a==='gearsave'&&gearDraft)gearSave();
   else if(a==='gearclear')gearApply(null);
-  else if(a==='vtdef'&&vtDraft){vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=scDefault(NSESS0)[d.v];vtPrep();renderVt();}
+  else if(a==='vtdef'&&vtDraft){var sd0=scDefault(NSESS0);vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=sd0[d.v];if((d.v==='bike'||d.v==='run')&&scBrickOk(vtDraft.sc)&&!vtDraft.sc.brick)vtDraft.sc.brick=sd0.brick;vtPrep();renderVt();}   // vélo ou course remis : l'enchaînement retiré avec lui revient
   else if(a==='vtreset'&&vtDraft){VT_UI.forEach(function(x){vtDraft.vt[x[0]]=null;});vtDraft.sc=scDefault(NSESS0);vtPrep();renderVt();}
-  else if(a==='vtsc'&&vtDraft){var sk=d.k;vtDraft.sc[sk]=Math.max(SC_MIN[sk],Math.min(SC_MAX[sk],(vtDraft.sc[sk]||0)+(+d.v)));vtPrep();renderVt();}
+  else if(a==='vtsc'&&vtDraft)vtSc(d.k,+d.v);
   else if(a==='vtapply'&&vtDraft)vtApply();
   else if(a==='awaytype'&&awayDraft&&(d.v==='injury')!==isInj(awayDraft)){   // vers ou depuis la blessure : nouveau brouillon (mêmes dates si déjà choisies)
     var wasInj=isInj(awayDraft),nd2=newAwayDraft(Math.max(1,Math.min(NW,Math.floor(idxOfDate(parseYmd(awayDraft.from))/7)+1)),d.v);
@@ -6781,7 +6811,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,AB:AB,abVar:abVar,admFilter:admFilter,admOverview:admOverview,admMeter:admMeter,admUser:admUser,vAdmin:vAdmin,admSet:function(d,e,o){adminD=d;adminEv=e;adminT=Date.now();o=o||{};if(o.tab)admTab=o.tab;if(o.fl)admFl=o.fl;if(o.q!=null)admQ=o.q;if(o.sort)admSort=o.sort;},abProb:abProb,abNeed:abNeed,admAb:admAb,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,AB:AB,abVar:abVar,admFilter:admFilter,admOverview:admOverview,admMeter:admMeter,admUser:admUser,vAdmin:vAdmin,admSet:function(d,e,o){adminD=d;adminEv=e;adminT=Date.now();o=o||{};if(o.tab)admTab=o.tab;if(o.fl)admFl=o.fl;if(o.q!=null)admQ=o.q;if(o.sort)admSort=o.sort;},abProb:abProb,abNeed:abNeed,admAb:admAb,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,vtScSet:vtScSet,vtSc:vtSc,vtCanDec:vtCanDec,vtCanInc:vtCanInc,vtDraft:function(){return vtDraft;},spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

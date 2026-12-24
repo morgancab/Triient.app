@@ -33,13 +33,37 @@ function vtChart(sp,V){
   return h;
 }
 function vtRo(sp){return vtMod(sp)?'<span>Semaine par semaine</span><span class="vt-lg"><i class="f"></i>ton réglage<i class="g"></i>par défaut</span>':'<span>Ta progression semaine par semaine</span><span>touche une barre</span>';}
+// Séances d'un sport : de 0 au maximum. Il reste toujours au moins une séance de natation, vélo ou course ;
+// sans vélo ou sans course, plus d'enchaînement ; un sport mis à 0 perd aussi son réglage d'heures.
+var VT_END=['swim','bike','run'];
+function vtCanDec(k){var sc=vtDraft.sc,n=sc[k]||0;if(n<=SC_MIN[k])return false;return VT_END.indexOf(k)<0||n>1||VT_END.some(function(o){return o!==k&&(sc[o]||0)>0;});}
+function vtCanInc(k){return (vtDraft.sc[k]||0)<SC_MAX[k]&&(k!=='brick'||scBrickOk(vtDraft.sc));}
+function vtScSet(k,dv){
+  var sc=vtDraft.sc;
+  if(dv<0?!vtCanDec(k):!vtCanInc(k))return false;
+  sc[k]=(sc[k]||0)+dv;
+  if(!scBrickOk(sc))sc.brick=0;
+  if(VT_END.indexOf(k)>=0&&!sc[k])vtDraft.vt[k]=null;
+  return true;
+}
+function vtSc(k,dv){if(vtScSet(k,dv)){vtPrep();renderVt();}}   // bouton − / +
 function vtStep(k,label,n,sub){
   return '<div class="vt-row"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><div class="vt-step">'+
-    '<button data-act="vtsc" data-k="'+k+'" data-v="-1" aria-label="Une séance de moins"'+(n<=SC_MIN[k]?' disabled':'')+'>−</button><b>'+n+'</b>'+
-    '<button data-act="vtsc" data-k="'+k+'" data-v="1" aria-label="Une séance de plus"'+(n>=SC_MAX[k]?' disabled':'')+'>+</button></div></div>';
+    '<button data-act="vtsc" data-k="'+k+'" data-v="-1" aria-label="Une séance de moins"'+(vtCanDec(k)?'':' disabled')+'>−</button><b>'+n+'</b>'+
+    '<button data-act="vtsc" data-k="'+k+'" data-v="1" aria-label="Une séance de plus"'+(vtCanInc(k)?'':' disabled')+'>+</button></div></div>';
+}
+// sport à 0 séance : la carte garde le compteur (pour en remettre) et rappelle ce que la course demande
+var VT_OFF={swim:['natation','de nage'],bike:['vélo','de vélo'],run:['course à pied','de course']};
+function vtOffCard(x){
+  var sp=x[0],o=VT_OFF[sp],dist=fk(RACE[sp+'M'])+' km';
+  return '<section class="vt-c vt-off sp-'+sp+'"><div class="vt-h"><span class="ad-ic sp-'+sp+'">'+ic(sp,20)+'</span><b>'+x[1]+'</b>'+
+    (vtMod(sp)?'<button class="vt-mod" data-act="vtdef" data-v="'+sp+'"><i></i>Laisser par défaut</button>':'<span class="vt-def">Par défaut</span>')+'</div>'+
+    vtStep(sp,'Séances par semaine',0)+
+    '<div class="vt-w i">'+ic('info',16)+'<span>Pas de '+o[0]+' dans ton plan. Ta course compte pourtant '+dist+' '+o[1]+' : si tu peux, garde au moins une séance par semaine, surtout les dernières semaines.</span></div></section>';
 }
 function vtCard(x,V){
-  var sp=x[0],d=vtDef(sp);if(!d)return '';
+  var sp=x[0];if(!(vtDraft.sc[sp]||0))return vtOffCard(x);
+  var d=vtDef(sp);if(!d)return '';
   var v=vtVal(sp),n=vtDraft.sc[sp],a=vtDraft.vt[sp]?spRange(V,sp):null,span=x[3]-x[2],st=span<=360?60:span<=600?120:180,tk='',t;
   for(t=st;t<=x[3];t+=st)if(t>x[2])tk+='<span style="--p:'+vtP(x,t)+'">'+(t/60)+'h</span>';
   var h='<section class="vt-c sp-'+sp+'"><div class="vt-h"><span class="ad-ic sp-'+sp+'">'+ic(sp,20)+'</span><b>'+x[1]+'</b>'+
@@ -75,7 +99,7 @@ function renderVt(){
   var sh=document.getElementById('sheet'),st=sh.scrollTop,V=vtPlan(),any=!!vtScOut()||!!vtCur();
   var b='<p class="vt-intro">Choisis tes séances et tes heures dans chaque sport. Glisse les ronds pour ton début de prépa et ton pic. Pour tout décaler d’un coup, glisse la poignée sous la barre.</p>'+
     vtWeek()+VT_UI.map(function(x){return vtCard(x,V);}).join('')+
-    '<section class="vt-c sp-str"><div class="vt-h"><span class="ad-ic sp-str">'+ic('str',20)+'</span><b>Autres séances</b></div>'+VT_XS.map(function(x){return vtStep(x[0],x[1],vtDraft.sc[x[0]]||0,x[2]);}).join('')+'</section>'+
+    '<section class="vt-c sp-str"><div class="vt-h"><span class="ad-ic sp-str">'+ic('str',20)+'</span><b>Autres séances</b></div>'+VT_XS.map(function(x){return vtStep(x[0],x[1],vtDraft.sc[x[0]]||0,x[0]==='brick'&&!scBrickOk(vtDraft.sc)?'demande du vélo et de la course':x[2]);}).join('')+'</section>'+
     '<p class="vt-note">Ton plan garde sa progression, ses semaines de décharge et son affûtage. Monte progressivement : une hausse brutale du volume est la première cause de blessure. Tes coches restent ; une séance retirée perd la sienne.</p>'+
     (any?'<button class="lnk vt-reset" data-act="vtreset">Tout remettre par défaut</button>':'')+
     '<div class="vt-bar" id="vt-bar">'+vtBarIn(V)+'</div>';

@@ -127,9 +127,9 @@ document.addEventListener('click',function(e){
   else if(a==='geartog'&&gearDraft){gearDraft[d.v]=!gearDraft[d.v];renderGear();}
   else if(a==='gearsave'&&gearDraft)gearSave();
   else if(a==='gearclear')gearApply(null);
-  else if(a==='vtdef'&&vtDraft){vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=scDefault(NSESS0)[d.v];vtPrep();renderVt();}
+  else if(a==='vtdef'&&vtDraft){var sd0=scDefault(NSESS0);vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=sd0[d.v];if((d.v==='bike'||d.v==='run')&&scBrickOk(vtDraft.sc)&&!vtDraft.sc.brick)vtDraft.sc.brick=sd0.brick;vtPrep();renderVt();}   // vélo ou course remis : l'enchaînement retiré avec lui revient
   else if(a==='vtreset'&&vtDraft){VT_UI.forEach(function(x){vtDraft.vt[x[0]]=null;});vtDraft.sc=scDefault(NSESS0);vtPrep();renderVt();}
-  else if(a==='vtsc'&&vtDraft){var sk=d.k;vtDraft.sc[sk]=Math.max(SC_MIN[sk],Math.min(SC_MAX[sk],(vtDraft.sc[sk]||0)+(+d.v)));vtPrep();renderVt();}
+  else if(a==='vtsc'&&vtDraft)vtSc(d.k,+d.v);
   else if(a==='vtapply'&&vtDraft)vtApply();
   else if(a==='awaytype'&&awayDraft&&(d.v==='injury')!==isInj(awayDraft)){   // vers ou depuis la blessure : nouveau brouillon (mêmes dates si déjà choisies)
     var wasInj=isInj(awayDraft),nd2=newAwayDraft(Math.max(1,Math.min(NW,Math.floor(idxOfDate(parseYmd(awayDraft.from))/7)+1)),d.v);
