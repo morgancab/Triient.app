@@ -45,5 +45,6 @@ test('suivi : tableau des visites et comptes par source', () => {
     gate_view: [['instagram', 20], ['direct', 10]], guest_start: [['instagram', 6], ['direct', 2]],
     login_step: [['instagram', 4], ['direct', 2]], signup: [['direct', 2], ['instagram', 1]] } };
   const h = IM.admAnalytics({ users: [] }, E, 30, now).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(h, /Par source Source Visites Créer Plan prêt Comptes direct 10 2 2 2 instagram 20 6 4 1/);
+  assert.match(h, /Par source Source Visites Créer Plan prêt Comptes Taux direct 10 2 2 2 20 % instagram 20 6 4 1 5 %/);
+  assert.match(h, /Meilleure source : direct 2 comptes · 20 % des visites/);
 });

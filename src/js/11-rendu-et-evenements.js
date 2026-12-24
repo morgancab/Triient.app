@@ -171,6 +171,10 @@ document.addEventListener('click',function(e){
   else if(a==='missall')missAll();
   else if(a==='plancur'){var pc=document.querySelector('.wkt.cur');if(pc)pc.closest('.pblk').scrollIntoView({block:'start',behavior:'smooth'});}
   else if(a==='admreload')adminLoad();
+  else if(a==='admtab'){admTab=d.v;render(true);}
+  else if(a==='admfl'){admFl=d.v;admMore=25;render(true);}
+  else if(a==='admmore'){admMore=1e9;var ul=document.getElementById('adm-ul');if(ul&&adminD)ul.innerHTML=admListHtml(adminD.users||[]);}
+  else if(a==='admgo'){admTab='clients';admFl=d.v;admQ='';admMore=25;render(true);var q=document.getElementById('adm-q');if(q)q.scrollIntoView({block:'start',behavior:'smooth'});}   // un chiffre du résumé : la liste filtrée
   else if(a==='rnon'||(a==='rntog'&&!rnOn()))rnEnable();
   else if(a==='rntog')rnDisable();
   else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}

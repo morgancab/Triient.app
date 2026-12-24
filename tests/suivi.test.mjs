@@ -177,10 +177,12 @@ test('analyse du suivi : entonnoir, rétention et répartitions calculés sans l
   ] };
   const ev = { totals: { gate_view: 100, guest_start: 40, setup_view: 30, plan_created: 10, open: 50, install: 8 }, daily: {}, top: { search_miss: [['trifouillis', 3]], plan_created: [['half|7s|l1', 6]] } };
   const h = a.IM.admAnalytics(data, ev, 30, now);
-  assert.match(h, /Page d’accueil vue<\/b><span>100</);
-  assert.match(h, /« Créer mon plan » touché<\/b><span>40 · 40 %/);
-  assert.match(h, /Compte créé<\/b><span>2 · 20 %/);                    // b et c inscrits dans les 30 jours, sur 10 plans remplis
-  assert.match(h, /<b>50 %<\/b><span>Encore là après 7 jours<\/span><small>1 sur 2/);   // a revenu, c parti avant 7 jours, b trop récent pour compter
+  const tx = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(tx, /Page d’accueil vue 100 40 % continuent « Créer mon plan » touché 40 75 % continuent Formulaire/);
+  assert.match(tx, /Plan rempli 10 20 % continuent · plus grosse perte Compte créé 2 /);   // b et c inscrits dans les 30 jours, sur 10 plans remplis : 80 % s'arrêtent
+  assert.match(tx, /Plus grosse perte : Plan rempli → Compte créé 80 % s’arrêtent/);
+  assert.match(tx, /100 visiteurs 2 comptes créés .*Visiteur → compte 2 % À améliorer 2 sur 100 · objectif 10 %/);
+  assert.match(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Encore là après 7 jours 50 % .*1 sur 2 · objectif 50 %/);   // a revenu, c parti avant 7 jours, b trop récent pour compter
   assert.match(h, /Demi-distance \(70\.3\)<\/b><span>2 · 67 %/);
   assert.doesNotMatch(h, /Windows/, 'le compte propriétaire est exclu');
   assert.match(h, /trifouillis/);
@@ -194,9 +196,9 @@ test('Garmin : le taux de l’assistant ne compare que des compteurs du même ge
   // 6 anciennes ouvertures sans marque + 4 appareils marqués ; 9 « connecté » dont 2 via l'assistant, 1 clé retrouvée, 6 anciens
   const ev = { totals: { wiz_start: 10, garmin_connected: 9, wiz_error: 1 }, daily: {}, top: { wiz_start: [['u', 4]], garmin_connected: [['wiz', 2], ['sync', 1]] } };
   const h = a.IM.admAnalytics(data, ev, 30, now);
-  assert.match(h, /<b>4<\/b><span>Ont ouvert l’assistant/);
-  assert.match(h, /<b>2<\/b><span>Connectés via l’assistant/);
-  assert.match(h, /<b>50 %<\/b><span>Assistant réussi<\/span><small>2 sur 4/);
+  assert.match(h, /<span>Ont ouvert l’assistant<\/span><b>4<\/b>/);
+  assert.match(h, /<span>Connectés via l’assistant<\/span><b>2<\/b>/);
+  assert.match(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Ont ouvert l’assistant 4 50 % continuent/);
   assert.match(h, /Comptes avec Garmin connecté \(aujourd’hui\)<\/b><span>1</);   // propriétaire exclu
   assert.match(h, /6 ouvertures de l’assistant et 6 « Garmin connecté »/);
   assert.doesNotMatch(h, /150 %/);
