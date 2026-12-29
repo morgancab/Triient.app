@@ -9,7 +9,8 @@ function catSearch(q){
   var n=normS(q),tk=n.split(' ').filter(Boolean),out=[];
   if(n.length<2)return out;
   RACE_CAT.forEach(function(e){
-    var hay=normS(e[0]+' '+e[1]+' '+(CC_NAMES[e[2]]||e[2])+' '+({full:'ironman 140.6 xxl',half:'70.3 demi',olympic:'olympique',sprint:'sprint'})[e[3]]);
+    // « triathlon » et les noms courants du format, pour que « triathlon chantilly » ou « half ironman sables » trouvent la course
+    var hay=normS(e[0]+' '+e[1]+' '+(CC_NAMES[e[2]]||e[2])+' triathlon '+({full:'ironman 140.6 xxl full distance',half:'70.3 demi half ironman',olympic:'olympique olympic',sprint:'sprint'})[e[3]]);
     if(!tk.filter(function(t){return t.length>1;}).every(function(t){return hay.indexOf(t)>=0;}))return;
     out.push({src:'cat',name:e[0],city:e[1],cc:e[2],format:e[3],month:e[4],date:(e[5]&&e[5].date&&e[5].date>=isoDate(today()))?e[5].date:'',ff:!!(e[5]&&e[5].ff),note:(e[5]&&e[5].note)||'',dist:(e[5]&&(e[5].sw||e[5].bk||e[5].rn||e[5].bikeM))?{swimM:e[5].sw||FORMATS[e[3]].swim,bikeM:e[5].bk||e[5].bikeM||FORMATS[e[3]].bike,runM:e[5].rn||FORMATS[e[3]].run}:null,bikeUp:(e[5]&&e[5].bikeUp)||'',runUp:(e[5]&&e[5].runUp)||'',_s:normS(e[0]).indexOf(tk[0])===0?0:1});
   });

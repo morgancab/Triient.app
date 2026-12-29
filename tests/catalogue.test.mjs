@@ -32,3 +32,15 @@ test('courses d’une discipline : lignes valides, sans doublon, pays connus', (
   const cap = stepCat.find((e) => e[0] === 'Marathon du Cap');
   assert.equal(cap[5], 10, 'le marathon du Cap a lieu en octobre');
 });
+
+// Recherches sans résultat relevées dans le suivi (décembre 2026) : chacune trouve maintenant sa course
+test('recherche : les courses demandées sont trouvées, avec « triathlon » ou un nom de format dans la recherche', async () => {
+  const { loadApp, raceConfig } = await import('./harness.mjs');
+  const { IM } = loadApp({ race: raceConfig({}) });
+  const first = (q) => (IM.catSearch(q)[0] || {}).name || '';
+  for (const [q, want] of [['belfort', /Triathlon du Lion/], ['malsaucy', /Triathlon du Lion/], ['valtri', /ValtriMan/], ['val joly', /ValtriMan/], ['besançon', /Triathlon de Vauban/], ['libourne', /Triathlon du Lac de Libourne/],
+    ['triathlon chantilly', /Chantilly/], ['half ironman sables', /Sables/], ['triathlon belfort', /Triathlon du Lion/], ['dinard côté d’émeraude', /Dinard/]]) assert.match(first(q), want, q + ' → ' + first(q));
+  const lion = IM.catSearch('belfort').find((r) => r.format === 'half');
+  assert.deepEqual([lion.dist.swimM, lion.dist.bikeM, lion.dist.runM, lion.month], [1900, 86000, 19500, 5]);
+  assert.equal(IM.catSearch('belfort').length, 3, 'L, M et S');
+});
