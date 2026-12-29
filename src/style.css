@@ -410,6 +410,26 @@ svg[data-ch]{touch-action:pan-y;cursor:crosshair}
 .vt-w.i{background:rgba(255,255,255,.06);color:var(--t2)}
 .vt-w b{color:inherit}
 .vt-note{margin:4px 2px 0;font-size:12.5px;line-height:1.45;color:var(--t3)}
+/* Ma semaine type : un jour par ligne, toucher deux jours les échange */
+.wd-hint{margin:0 2px 8px;font-size:13px;font-weight:600;color:var(--acc,#D7FF3A)}
+.wd-list{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}
+.wd-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:0;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--brd);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:box-shadow .15s,background .15s}
+.wd-row>b{flex:none;width:84px;font-size:14.5px}
+.wd-row.mv>b::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--acc,#D7FF3A);vertical-align:middle}
+.wd-row.on{box-shadow:inset 0 0 0 2px var(--acc,#D7FF3A);background:var(--card2)}
+.wd-l{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
+.wd-s{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:0;border-radius:999px;background:var(--cb,var(--card2));color:var(--t1);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.wd-s.on{box-shadow:0 0 0 2px var(--acc,#D7FF3A);background:var(--card3,#2a2a30)}
+.wd-s.one::after{content:'';width:5px;height:5px;margin-left:1px;border-radius:50%;background:var(--acc,#D7FF3A)}   /* séance déplacée seule */
+.wd-row.tg{box-shadow:inset 0 0 0 1px rgba(215,255,58,.35)}   /* une séance est choisie : chaque jour peut la recevoir */
+.wd-s .ic{color:var(--c,var(--t2))}
+.wd-s small{font-weight:500;color:var(--t3);margin-left:2px}
+.wd-rest{background:var(--card2);color:var(--t3)}
+.wd-link{display:flex;align-items:center;gap:12px;width:100%;margin:18px 0 0;padding:12px 14px;border:0;border-radius:var(--r,16px);background:var(--card);box-shadow:inset 0 0 0 1px var(--brd);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wd-link>span{flex:1;min-width:0}
+.wd-link b{display:block;font-size:14.5px}
+.wd-link small{display:block;margin-top:2px;font-size:12.5px;color:var(--t2)}
+.wd-link .ic{color:var(--t3);flex:none}
 .vt-reset{display:block;margin:10px auto 0}
 .vt-bar{position:sticky;bottom:calc(-24px - var(--sab));z-index:4;display:flex;align-items:center;gap:12px;margin:16px -16px calc(-24px - var(--sab));padding:12px 16px calc(12px + var(--sab));background:rgba(20,20,22,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:.5px solid var(--sep)}
 .vt-bt{flex:1;min-width:0;font-size:14px;line-height:1.35}

@@ -130,6 +130,12 @@ document.addEventListener('click',function(e){
   else if(a==='vtdef'&&vtDraft){var sd0=scDefault(NSESS0);vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=sd0[d.v];if((d.v==='bike'||d.v==='run')&&scBrickOk(vtDraft.sc)&&!vtDraft.sc.brick)vtDraft.sc.brick=sd0.brick;vtPrep();renderVt();}   // vélo ou course remis : l'enchaînement retiré avec lui revient
   else if(a==='vtreset'&&vtDraft){VT_UI.forEach(function(x){vtDraft.vt[x[0]]=null;});vtDraft.sc=scDefault(NSESS0);vtPrep();renderVt();}
   else if(a==='vtsc'&&vtDraft)vtSc(d.k,+d.v);
+  else if(a==='wdopen')openWd();
+  else if(a==='wdtap'&&wdDraft)wdTap(+d.v);
+  else if(a==='wdfrom'&&wdDraft){wdDraft.from=d.v;renderWd();}
+  else if(a==='wdsess'&&wdDraft)wdSess(d.v);
+  else if(a==='wdreset'&&wdDraft){wdDraft.d=[0,1,2,3,4,5,6];wdDraft.m={};wdDraft.sel=null;wdDraft.ss=null;renderWd();}
+  else if(a==='wdapply'&&wdDraft)wdApply();
   else if(a==='vtapply'&&vtDraft)vtApply();
   else if(a==='awaytype'&&awayDraft&&(d.v==='injury')!==isInj(awayDraft)){   // vers ou depuis la blessure : nouveau brouillon (mêmes dates si déjà choisies)
     var wasInj=isInj(awayDraft),nd2=newAwayDraft(Math.max(1,Math.min(NW,Math.floor(idxOfDate(parseYmd(awayDraft.from))/7)+1)),d.v);

@@ -180,6 +180,92 @@ function vtApply(){
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
 }
+/* ---------- Ma semaine type : quel jour, quelle séance ----------
+   Deux gestes : toucher deux jours les échange (tout ce qui est prévu ces jours-là), toucher une séance puis un jour la déplace seule.
+   Le changement vaut pour chaque semaine du plan, sauf la semaine de course. wdDraft = {d: ordre des jours (voir wdPlace), m: séances déplacées
+   seules {"t.sport": jour}, sel: jour touché en premier, ss: séance touchée ("t.sport"), from: 'now' | 'next'}. Appliquer enregistre la course
+   (CFG.wd, synchronisée avec le compte) et recharge le plan ; les semaines déjà passées gardent leur ordre. */
+var wdDraft=null;
+// séances de chaque jour du modèle (rôle d'après buildPlan), et part des semaines où elles reviennent
+var WD_ROLE=[{},{swim:'Natation',str:'Renfo',run:'Footing',bike:'Vélo facile'},{bike:'Vélo',run:'Footing',swim:'Natation'},{run:'Course',swim:'Natation',str:'Renfo',bike:'Vélo facile'},
+  {swim:'Natation',bike:'Vélo d’endurance',run:'Footing'},{bike:'Vélo long',brick:'Enchaînement'},{run:'Sortie longue',swim:'Natation'}];
+var WD_SP={swim:'Natation',bike:'Vélo',run:'Course',brick:'Enchaînement',str:'Renfo'};
+function wdTpl(){
+  var n=Math.max(1,NW-1),c=[[],[],[],[],[],[],[]].map(function(){return {};});
+  Object.keys(SBY).forEach(function(id){var m=/^(\d+)\.(\d)\.(\w+)$/.exec(id);if(!m||+m[1]>=NW||m[3]==='rest')return;c[+m[2]][m[3]]=(c[+m[2]][m[3]]||0)+1;});
+  return c.map(function(o,t){return ['swim','bike','run','brick','str'].filter(function(k){return o[k];}).map(function(k){return {k:t+'.'+k,t:t,sp:k,l:WD_ROLE[t][k]||WD_SP[k],often:o[k]>=n/2};});});
+}
+var WD_ID=[0,1,2,3,4,5,6];
+function wdCur(){var w=status().s==='during'?status().w:1,p=wdPlace(Math.min(w,NW-1));return p?{d:p.d.slice(),m:Object.assign({},p.m)}:{d:WD_ID.slice(),m:{}};}
+function wdInv(d){var v=[];d.forEach(function(a,t){v[a]=t;});return v;}
+function wdAt(P,k){return P.m[k]!=null?P.m[k]:P.d[+k[0]];}   // jour d'une séance du modèle
+function wdSame(a,b){return JSON.stringify(a.d)===JSON.stringify(b.d)&&JSON.stringify(wdMoves(a.m))===JSON.stringify(wdMoves(b.m));}
+function wdIsId(P){return P.d.every(function(x,i){return x===i;})&&!Object.keys(P.m).length;}
+// conseils : grosses séances collées l'une à l'autre (la semaine boucle : dimanche → lundi), ou empilées le même jour
+function wdTips(d,m){
+  var P={d:d,m:m||{}},at=function(k){return wdAt(P,k);},nx=function(a,b){var x=Math.abs(at(a)-at(b));return x===1||x===6;},t=[],T=wdTpl();
+  if(at('5.bike')===at('6.run'))t.push('Ton vélo long et ta sortie longue tombent le même jour : c’est une très grosse journée.');
+  else if(!nx('5.bike','6.run'))t.push('Ton vélo long et ta sortie longue ne se suivent plus : plus facile à récupérer, mais tu travailles moins la course sur jambes fatiguées.');
+  if(nx('3.run','6.run')||at('3.run')===at('6.run'))t.push('Ta course de qualité et ta sortie longue se suivent : tes jambes risquent d’arriver fatiguées à l’une des deux.');
+  if(nx('2.bike','5.bike')||at('2.bike')===at('5.bike'))t.push('Ton vélo de qualité et ton vélo long se suivent : garde l’un des deux facile si tu sens la fatigue.');
+  var per=[[],[],[],[],[],[],[]];T.forEach(function(l){l.forEach(function(x){per[at(x.k)].push(x);});});
+  per.forEach(function(l,a){
+    var sp={};l.forEach(function(x){if(x.sp!=='str')sp[x.sp]=(sp[x.sp]||0)+1;});
+    Object.keys(sp).forEach(function(k){if(sp[k]>1)t.push('Deux séances de '+WD_SP[k].toLowerCase()+' le '+DAYS[a].toLowerCase()+' : tu peux les faire matin et soir, ou en déplacer une.');});
+    if(l.length>=3)t.push('Trois séances ou plus le '+DAYS[a].toLowerCase()+' : une journée chargée.');
+  });
+  if(per.every(function(l){return l.length;}))t.push('Plus aucun jour de repos dans ta semaine : garde-en au moins un pour récupérer.');
+  return t;
+}
+function wdSummary(){var P=wdCur();if(wdIsId(P))return 'Choisis le jour de chaque séance';return 'Repos le '+DAYS[P.d[0]].toLowerCase()+' · vélo long le '+DAYS[wdAt(P,'5.bike')].toLowerCase()+' · sortie longue le '+DAYS[wdAt(P,'6.run')].toLowerCase();}
+function openWd(){var c=wdCur();wdDraft={d:c.d,m:c.m,sel:null,ss:null,from:'now'};renderWd();sheetRoute('wd');}
+function renderWd(){
+  var sh=document.getElementById('sheet'),st=sh.scrollTop,T=wdTpl(),cur=wdCur(),run=status().s==='during'&&status().w<NW-1,D=wdDraft;
+  var ch=!wdSame(D,cur),id=wdIsId(D),per=[[],[],[],[],[],[],[]],all={};
+  T.forEach(function(l){l.forEach(function(x){per[wdAt(D,x.k)].push(x);all[x.k]=x;});});
+  per.forEach(function(l){l.sort(function(x,y){return (D.m[x.k]!=null)-(D.m[y.k]!=null);});});   // les séances du jour d'abord, puis celles déplacées seules
+  var rows=DAYS.map(function(nm,a){
+    var l=per[a],sel=D.sel===a,moved=l.some(function(x){return x.t!==a;});
+    var body=l.length?l.map(function(x){var on=D.ss===x.k;return '<button class="wd-s sp-'+x.sp+(on?' on':'')+(D.m[x.k]!=null?' one':'')+'" data-act="wdsess" data-v="'+x.k+'" aria-pressed="'+on+'" aria-label="Déplacer : '+esc(x.l)+'">'+ic(x.sp,15)+esc(x.l)+(x.often?'':'<small>certaines semaines</small>')+'</button>';}).join(''):'<span class="wd-s wd-rest">'+ic('rest',15)+'Repos</span>';
+    return '<div class="wd-row'+(sel?' on':'')+(moved?' mv':'')+(D.ss?' tg':'')+'" data-act="wdtap" data-v="'+a+'" role="button" tabindex="0" aria-pressed="'+sel+'"><b>'+nm+'</b><span class="wd-l">'+body+'</span></div>';
+  }).join('');
+  var tips=wdTips(D.d,D.m),ss=D.ss&&all[D.ss];
+  var hint=ss?'Touche le jour où mettre « '+esc(ss.l)+' »':D.sel!=null?'Touche le jour avec lequel échanger le '+DAYS[D.sel].toLowerCase():'Touche deux jours pour les échanger, ou une séance pour la déplacer seule';
+  var b='<p class="vt-intro">Organise ta semaine : touche deux jours pour échanger leurs séances, ou touche une séance puis le jour où la mettre. Ça vaut pour toutes les semaines de ton plan ; la semaine de course ne bouge pas.</p>'+
+    '<p class="wd-hint">'+hint+'</p>'+
+    '<div class="wd-list">'+rows+'</div>'+
+    tips.map(function(x){return '<div class="vt-w i">'+ic('info',16)+'<span>'+x+'</span></div>';}).join('')+
+    (run?'<div class="rsec" style="margin-top:16px"><div class="eyebrow">À partir de</div><div class="rng" role="group" aria-label="À partir de"><button data-act="wdfrom" data-v="now" aria-pressed="'+(D.from==='now')+'">Cette semaine</button><button data-act="wdfrom" data-v="next" aria-pressed="'+(D.from==='next')+'">La semaine prochaine</button></div></div>':'')+
+    '<p class="vt-note">Tes séances cochées restent cochées, sur leur nouveau jour. Les semaines passées ne changent pas.</p>'+
+    (id?'':'<button class="lnk vt-reset" data-act="wdreset">Revenir à l’ordre d’origine</button>')+
+    '<div class="vt-bar"><div class="vt-bt"><span><b>'+(ch?'Nouvelle semaine type':'Ta semaine type actuelle')+'</b></span><small>'+(ch?'Repos le '+DAYS[D.d[0]].toLowerCase()+' · sortie longue le '+DAYS[wdAt(D,'6.run')].toLowerCase():'Échange deux jours ou déplace une séance')+'</small></div>'+
+    '<button class="btn pri" data-act="wdapply"'+(ch?'':' disabled')+'>Appliquer</button></div>';
+  showSheet('Ma semaine type','Quel jour, quelle séance',b);
+  sh.scrollTop=st;
+}
+// une séance touchée : la choisir (ou la lâcher)
+function wdSess(k){var D=wdDraft;D.ss=D.ss===k?null:k;D.sel=null;renderWd();}
+function wdTap(a){
+  var D=wdDraft;
+  if(D.ss){var k=D.ss,t=+k[0];if(a===D.d[t])delete D.m[k];else D.m[k]=a;D.ss=null;renderWd();return;}   // la séance choisie va à ce jour
+  if(D.sel==null||D.sel===a){D.sel=D.sel===a?null:a;renderWd();return;}
+  // échange de deux jours : tout ce qui y est (jours du modèle et séances déplacées seules) change de jour
+  var b=D.sel,inv=wdInv(D.d),t1=inv[b],t2=inv[a];D.d[t1]=a;D.d[t2]=b;
+  Object.keys(D.m).forEach(function(k){if(D.m[k]===a)D.m[k]=b;else if(D.m[k]===b)D.m[k]=a;if(D.m[k]===D.d[+k[0]])delete D.m[k];});
+  D.sel=null;renderWd();
+}
+function wdApply(){
+  var cur=wdCur(),D=wdDraft;if(wdSame(D,cur)){closeSheet();return;}
+  var st=status(),f=st.s==='during'?st.w+(D.from==='next'?1:0):1;f=Math.max(1,Math.min(f,NW-1));
+  var r=Object.assign({},state.race||CFG),l=(r.wd||[]).filter(function(x){return x&&x.f<f;}),m=wdMoves(D.m),e={f:f,d:D.d.slice()};
+  if(Object.keys(m).length)e.m=m;
+  l.push(e);
+  if(l.every(function(x){return wdIsId({d:x.d,m:wdMoves(x.m)});}))delete r.wd;else r.wd=l;   // tout revient à l'ordre d'origine : plus de réglage
+  state.race=r;state.ui.flash='Semaine type mise à jour';save();
+  track('week_order','repos-'+D.d[0]+'|long-'+wdAt(D,'5.bike')+'-'+wdAt(D,'6.run')+(Object.keys(m).length?'|seules-'+Object.keys(m).length:''));
+  document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
+  location.reload();
+}
 /* ---------- Matériel de natation (Plus → Mon entraînement) ----------
    Le matériel coché adapte le texte des séances de natation (voir gearize), jamais les distances. Il est rangé dans le profil
    (state.ui.prof.gear, sauvegardé avec le compte) et le plan est reconstruit au rechargement, comme pour « Ajuster mon entraînement ». */

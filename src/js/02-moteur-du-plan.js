@@ -635,6 +635,22 @@ function raceDays(){
 // Placement : mer. vélo + footing, jeu. course + natation C + renfo B, ven. natation + vélo d'endurance (un seul sport par jour et par type).
 // Réglage sport par sport : footings mar. et ven., vélo facile mar. puis jeu., natation mer. puis dim. Le lundi reste au repos.
 function ex(s,c){s.ex=c;return s;}
+/* Ma semaine type (Plus → Ma semaine type) : CFG.wd = [{f: 1re semaine concernée, d: [jour réel de chaque jour du modèle], m: {"t.sport": jour}}],
+   le dernier réglage applicable l'emporte. d[t] = jour (0 = lundi) où tombe ce qui est prévu le jour t du modèle ci-dessous ; m déplace une séance
+   seule (ex. {"1.str": 4} : le renfo du mardi du modèle passe au vendredi). Les séances gardent l'identifiant de leur jour du modèle
+   (semaine.jour du modèle.sport) : les coches restent quand on change l'ordre. Le repos du modèle ne se déplace pas seul. La semaine de course ne bouge pas. */
+var WD_KEY=/^[0-6]\.(swim|bike|run|brick|str)$/;
+function wdOk(d){return Array.isArray(d)&&d.length===7&&d.every(function(x,i){return x===(x|0)&&x>=0&&x<7&&d.indexOf(x)===i;});}
+function wdMoves(m){var o={};Object.keys(m||{}).forEach(function(k){var v=m[k];if(WD_KEY.test(k)&&v===(v|0)&&v>=0&&v<7)o[k]=v;});return o;}
+// placement de la semaine w : {d, m}, ou null si c'est l'ordre d'origine
+function wdPlace(w){
+  if(w>=NW)return null;
+  var e=null;(CFG.wd||[]).forEach(function(x){if(x&&x.f<=w&&wdOk(x.d))e=x;});
+  if(!e)return null;
+  var m=wdMoves(e.m);Object.keys(m).forEach(function(k){if(m[k]===e.d[+k[0]])delete m[k];});
+  return e.d.some(function(x,i){return x!==i;})||Object.keys(m).length?{d:e.d,m:m}:null;
+}
+function wdPerm(w){var p=wdPlace(w);return p?p.d:null;}
 function buildPlan(){
   var weeks=[],w,d,i;
   for(w=1;w<=NW;w++){
@@ -652,11 +668,19 @@ function buildPlan(){
       ];
       days.forEach(function(l,di){if(!l.length){var rs=restDay(w);rs.fr=1;days[di]=[rs];}});     // jour sans séance : repos (disponible pour recevoir une séance déplacée)
     }
+    var pl=wdPlace(w);
+    days.forEach(function(l,t){l.forEach(function(x){x.tp=t;});});   // jour du modèle de chaque séance (son identifiant)
+    if(pl){   // ma semaine type : chaque jour du modèle va au jour choisi, et une séance déplacée seule va à son jour
+      var nd=[[],[],[],[],[],[],[]],iv=[];pl.d.forEach(function(a,t){iv[a]=t;});
+      [false,true].forEach(function(mv){days.forEach(function(l,t){l.forEach(function(x){var k=t+'.'+x.sp,one=x.sp!=='rest'&&pl.m[k]!=null;if(one===mv)nd[one?pl.m[k]:pl.d[t]].push(x);});});});   // les séances du jour d'abord, puis celles déplacées seules
+      nd=nd.map(function(l,a){var r=l.filter(function(x){return x.sp!=='rest';});if(r.length)return r;if(l.length)return l;var rs=restDay(w);rs.fr=1;rs.tp=iv[a];return [rs];});   // une séance arrivée sur le repos le remplace ; un jour vidé devient libre
+      days=nd;
+    }
     var start=addDays(PLAN_START,(w-1)*7),wk={n:w,start:start,kind:kind,theme:meta[1],ph:phaseOf(w),days:[],min:0,m:0,count:0};
     for(d=0;d<7;d++){
       var list=days[d];
       for(i=0;i<list.length;i++){
-        var s=list[i];s.id=w+'.'+d+'.'+s.sp;s.w=w;s.d=d;
+        var s=list[i];s.id=w+'.'+(s.tp!=null?s.tp:d)+'.'+s.sp;delete s.tp;s.w=w;s.d=d;
         if(!IS_SABLES){s.title=gx(s.title);s.tag=gx(s.tag);s.sum=gx(s.sum);s.goal=gx(s.goal);if(s.tip)s.tip=gx(s.tip);s.lines=s.lines.map(gx);}
         if(s.sp!=='rest'){wk.count++;wk.min+=s.min;wk.m+=s.m;}
       }
