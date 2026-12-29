@@ -86,7 +86,8 @@ test('« la semaine prochaine », retour à la semaine d’origine, réglages su
 
 test('accès : Plus → Mon entraînement et la page Semaine', () => {
   const a = loadApp({ race: race(), today: '2027-03-17', hash: '#more' });
-  assert.match(text(a.view()), /Ma semaine type Choisis le jour de chaque séance/);
+  assert.match(text(a.view()), /Mon entraînement Séances & heures Semaine type Vacances & blessures Mes courses/);
+  assert.match(a.view(), /aria-label="Ma semaine type · Quel jour, quelle séance"/);
   const b = loadApp({ race: { ...race(), wd: [{ f: 1, d: [0, 1, 2, 3, 4, 5, 6], m: { '6.run': 5, '5.bike': 6, '4.swim': 0 } }] }, today: '2027-03-17', hash: '#week' });
   assert.match(text(b.view()), /Changer les jours de mes séances Repos le vendredi · vélo long le dimanche · sortie longue le samedi/);
 });

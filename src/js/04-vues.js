@@ -158,13 +158,26 @@ function vHome(){
   return '<div class="home">'+h+'</div>';
 }
 function mrow(icon,t,sub,act,attrs,tint){return '<button class="mrow" data-act="'+act+'" '+(attrs||'')+'><span class="mi'+(tint?' t-'+tint:'')+'">'+ic(icon,22)+'</span><span style="flex:1;min-width:0"><b>'+t+'</b><small>'+sub+'</small></span>'+ic('right',18)+'</button>';}
+/* Plus → Mon entraînement : une rangée de raccourcis (icône ronde + nom court) qui défile à l'horizontale, plutôt qu'une longue liste.
+   Un point vert sur l'icône : réglage personnalisé. Le nom complet et l'état (« 3 séances par semaine »…) sont dans l'infobulle et le libellé lu à voix haute. */
+function mshort(icon,lbl,full,sub,act,tint,on){var t=full+' · '+sub+(on?' · personnalisé':'');return '<button class="msc" data-act="'+act+'" title="'+esc(t)+'" aria-label="'+esc(t)+'"><span class="mi'+(tint?' t-'+tint:'')+(on?' on':'')+'">'+ic(icon,22)+'</span><span class="msc-l">'+lbl+'</span></button>';}
+function trainTiles(aw){
+  var sl=stepList().length,inj=injNow(),wdc=wdPlace(Math.min(status().s==='during'?status().w:1,NW-1)),rest=wdc?wdRest(wdPOf(wdCur())):null;
+  var h=mshort('plan','Séances & heures','Ajuster mon entraînement',CFG.vt||CFG.sc?NSESS+' séances par semaine':'Séances et heures par sport','vtopen','blue',!!(CFG.vt||CFG.sc))+
+    mshort('swap','Semaine type','Ma semaine type',wdc?(rest.length>2?rest.length+' jours de repos':rest.length?'Repos le '+wdNames(rest):'Sans jour de repos'):'Quel jour, quelle séance','wdopen','purple',!!wdc)+
+    mshort('week','Vacances & blessures','Vacances & blessures',inj?inj.label:aw?aw+' période'+(aw>1?'s':''):'Le plan s’adapte','awaylist','green',!!(inj||aw))+
+    mshort('race','Mes courses','Mes courses',sl?sl+' course'+(sl>1?'s':'')+' intermédiaire'+(sl>1?'s':''):'Courses intermédiaires','steps','red',!!sl)+
+    (lvOffered()?mshort('chart','Mon niveau','Mon niveau',lvAny()?'Mes temps de référence':'Estimer mes allures','level','orange',lvAny()):'')+
+    mshort('swim','Matériel natation','Matériel de natation',GEAR?gearSummary():'Pull-buoy, palmes…','gearopen','grey',!!GEAR);
+  return '<div class="eyebrow sgl">Mon entraînement</div><div class="mscs" role="group" aria-label="Mon entraînement">'+h+'</div>';
+}
 function vMore(){
   var t=stats().t,rd=diffDays(RACE_DATE,today()),aw=awayList().length,grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="menu">'+rows+'</div>';};
   return topbar('Ton espace','Plus',false)+
     '<button class="mhero" data-act="tab" data-tab="plan"><span class="mh-top"><span class="eyebrow">Ma course</span>'+(rd>=0?'<span class="mh-j">J-'+rd+'</span>':'')+'</span><b class="mh-n">'+esc(RNAME)+'</b>'+
       '<span class="mh-s">'+esc(fmtLong(RACE_DATE))+' · '+FMT.n+'</span>'+bar(pct(t.d,t.n))+
       '<span class="mh-f"><span>'+t.d+' / '+t.n+' séances</span><span class="mh-l">Voir mon plan de '+NW+' semaines'+ic('right',16)+'</span></span></button>'+
-    grp('Mon entraînement',mrow('race','Mes courses',stepList().length?stepList().length+' course'+(stepList().length>1?'s':'')+' intermédiaire'+(stepList().length>1?'s':''):'Ajouter une course intermédiaire','steps','','red')+mrow('week','Vacances & blessures',injNow()?esc(injNow().label+' · '+awayDesc(injNow())):aw?aw+' période'+(aw>1?'s':'')+' enregistrée'+(aw>1?'s':''):'Vacances, week-end ou blessure : le plan s’adapte','awaylist','','green')+mrow('plan','Ajuster mon entraînement',CFG.vt||CFG.sc?'Réglage personnalisé · '+NSESS+' séances par semaine':'Séances et heures, sport par sport','vtopen','','blue')+mrow('week','Ma semaine type',wdSummary(),'wdopen','','green')+mrow('swim','Matériel de natation',gearSummary(),'gearopen','','blue')+(lvOffered()?mrow('chart','Mon niveau',lvAny()?'Modifier mes temps de référence':'Estimer mes allures en 3 questions','level','','orange'):''))+
+    trainTiles(aw)+
     grp('L’app',mrow('gear','Réglages','Montre, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
     (acct()&&acct().admin?grp('Propriétaire',mrow('chart','Suivi de l’app','Utilisateurs, courses, progression','tab','data-tab="admin"','grey')):'')+
     '<div style="text-align:center;margin:6px 0 4px"><button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div>';

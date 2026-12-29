@@ -662,6 +662,16 @@ h1{font-size:32px;letter-spacing:-.035em}
 .mrow b{display:block;font-size:16px;font-weight:650}
 .mrow small{display:block;color:var(--t2);font-size:13px;margin-top:1px;line-height:1.3}
 .mrow>svg{color:var(--t3)}
+/* Plus → Mon entraînement : rangée de raccourcis qui défile à l'horizontale (point vert sur l'icône : réglage personnalisé) */
+.mscs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 16px;padding:4px 16px 6px;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mscs::-webkit-scrollbar{display:none}
+.msc{flex:none;width:80px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:start}
+.msc .mi{position:relative;width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--brd)}
+.msc:active .mi{transform:scale(.94)}
+.msc .mi.on::after{content:'';position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:var(--brand,#D7FF3A);box-shadow:0 0 0 2px var(--bg,#0b0b0b)}
+.msc-l{font-size:12px;font-weight:600;line-height:1.25;text-align:center;color:var(--t1)}
+@media (min-width:700px){.mscs{justify-content:space-between;margin:0 0 16px;padding:4px 0 6px;overflow:visible}.msc{width:auto;flex:1}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fold{background:var(--card);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--brd);margin:0 0 16px}
 .fold>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:16px 18px;font-weight:650;cursor:pointer}
 .fold>summary::-webkit-details-marker{display:none}

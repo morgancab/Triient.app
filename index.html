@@ -684,6 +684,16 @@ h1{font-size:32px;letter-spacing:-.035em}
 .mrow b{display:block;font-size:16px;font-weight:650}
 .mrow small{display:block;color:var(--t2);font-size:13px;margin-top:1px;line-height:1.3}
 .mrow>svg{color:var(--t3)}
+/* Plus → Mon entraînement : rangée de raccourcis qui défile à l'horizontale (point vert sur l'icône : réglage personnalisé) */
+.mscs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 16px;padding:4px 16px 6px;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mscs::-webkit-scrollbar{display:none}
+.msc{flex:none;width:80px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:start}
+.msc .mi{position:relative;width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--brd)}
+.msc:active .mi{transform:scale(.94)}
+.msc .mi.on::after{content:'';position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:var(--brand,#D7FF3A);box-shadow:0 0 0 2px var(--bg,#0b0b0b)}
+.msc-l{font-size:12px;font-weight:600;line-height:1.25;text-align:center;color:var(--t1)}
+@media (min-width:700px){.mscs{justify-content:space-between;margin:0 0 16px;padding:4px 0 6px;overflow:visible}.msc{width:auto;flex:1}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fold{background:var(--card);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--brd);margin:0 0 16px}
 .fold>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:16px 18px;font-weight:650;cursor:pointer}
 .fold>summary::-webkit-details-marker{display:none}
@@ -1433,6 +1443,7 @@ var ICONS={
   bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  swap:'<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/>',
   arrdown:'<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
   phone:'<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
   alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
@@ -2487,13 +2498,26 @@ function vHome(){
   return '<div class="home">'+h+'</div>';
 }
 function mrow(icon,t,sub,act,attrs,tint){return '<button class="mrow" data-act="'+act+'" '+(attrs||'')+'><span class="mi'+(tint?' t-'+tint:'')+'">'+ic(icon,22)+'</span><span style="flex:1;min-width:0"><b>'+t+'</b><small>'+sub+'</small></span>'+ic('right',18)+'</button>';}
+/* Plus → Mon entraînement : une rangée de raccourcis (icône ronde + nom court) qui défile à l'horizontale, plutôt qu'une longue liste.
+   Un point vert sur l'icône : réglage personnalisé. Le nom complet et l'état (« 3 séances par semaine »…) sont dans l'infobulle et le libellé lu à voix haute. */
+function mshort(icon,lbl,full,sub,act,tint,on){var t=full+' · '+sub+(on?' · personnalisé':'');return '<button class="msc" data-act="'+act+'" title="'+esc(t)+'" aria-label="'+esc(t)+'"><span class="mi'+(tint?' t-'+tint:'')+(on?' on':'')+'">'+ic(icon,22)+'</span><span class="msc-l">'+lbl+'</span></button>';}
+function trainTiles(aw){
+  var sl=stepList().length,inj=injNow(),wdc=wdPlace(Math.min(status().s==='during'?status().w:1,NW-1)),rest=wdc?wdRest(wdPOf(wdCur())):null;
+  var h=mshort('plan','Séances & heures','Ajuster mon entraînement',CFG.vt||CFG.sc?NSESS+' séances par semaine':'Séances et heures par sport','vtopen','blue',!!(CFG.vt||CFG.sc))+
+    mshort('swap','Semaine type','Ma semaine type',wdc?(rest.length>2?rest.length+' jours de repos':rest.length?'Repos le '+wdNames(rest):'Sans jour de repos'):'Quel jour, quelle séance','wdopen','purple',!!wdc)+
+    mshort('week','Vacances & blessures','Vacances & blessures',inj?inj.label:aw?aw+' période'+(aw>1?'s':''):'Le plan s’adapte','awaylist','green',!!(inj||aw))+
+    mshort('race','Mes courses','Mes courses',sl?sl+' course'+(sl>1?'s':'')+' intermédiaire'+(sl>1?'s':''):'Courses intermédiaires','steps','red',!!sl)+
+    (lvOffered()?mshort('chart','Mon niveau','Mon niveau',lvAny()?'Mes temps de référence':'Estimer mes allures','level','orange',lvAny()):'')+
+    mshort('swim','Matériel natation','Matériel de natation',GEAR?gearSummary():'Pull-buoy, palmes…','gearopen','grey',!!GEAR);
+  return '<div class="eyebrow sgl">Mon entraînement</div><div class="mscs" role="group" aria-label="Mon entraînement">'+h+'</div>';
+}
 function vMore(){
   var t=stats().t,rd=diffDays(RACE_DATE,today()),aw=awayList().length,grp=function(title,rows){return '<div class="eyebrow sgl">'+title+'</div><div class="menu">'+rows+'</div>';};
   return topbar('Ton espace','Plus',false)+
     '<button class="mhero" data-act="tab" data-tab="plan"><span class="mh-top"><span class="eyebrow">Ma course</span>'+(rd>=0?'<span class="mh-j">J-'+rd+'</span>':'')+'</span><b class="mh-n">'+esc(RNAME)+'</b>'+
       '<span class="mh-s">'+esc(fmtLong(RACE_DATE))+' · '+FMT.n+'</span>'+bar(pct(t.d,t.n))+
       '<span class="mh-f"><span>'+t.d+' / '+t.n+' séances</span><span class="mh-l">Voir mon plan de '+NW+' semaines'+ic('right',16)+'</span></span></button>'+
-    grp('Mon entraînement',mrow('race','Mes courses',stepList().length?stepList().length+' course'+(stepList().length>1?'s':'')+' intermédiaire'+(stepList().length>1?'s':''):'Ajouter une course intermédiaire','steps','','red')+mrow('week','Vacances & blessures',injNow()?esc(injNow().label+' · '+awayDesc(injNow())):aw?aw+' période'+(aw>1?'s':'')+' enregistrée'+(aw>1?'s':''):'Vacances, week-end ou blessure : le plan s’adapte','awaylist','','green')+mrow('plan','Ajuster mon entraînement',CFG.vt||CFG.sc?'Réglage personnalisé · '+NSESS+' séances par semaine':'Séances et heures, sport par sport','vtopen','','blue')+mrow('week','Ma semaine type',wdSummary(),'wdopen','','green')+mrow('swim','Matériel de natation',gearSummary(),'gearopen','','blue')+(lvOffered()?mrow('chart','Mon niveau',lvAny()?'Modifier mes temps de référence':'Estimer mes allures en 3 questions','level','','orange'):''))+
+    trainTiles(aw)+
     grp('L’app',mrow('gear','Réglages','Montre, compte, sauvegarde','settings','','blue')+mrow('share','Partager l’app','Envoyer le lien à un ami','shareapp','','purple'))+
     (acct()&&acct().admin?grp('Propriétaire',mrow('chart','Suivi de l’app','Utilisateurs, courses, progression','tab','data-tab="admin"','grey')):'')+
     '<div style="text-align:center;margin:6px 0 4px"><button class="lnk" data-act="legal" style="margin:0;color:var(--t3)">Mentions légales et confidentialité</button></div>';
