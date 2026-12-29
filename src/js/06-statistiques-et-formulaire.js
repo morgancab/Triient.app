@@ -70,7 +70,7 @@ function statsHtml(){
 }
 var deferredInstall=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredInstall=e;try{if(document.getElementById('view'))render(true);}catch(x){}});
-window.addEventListener('appinstalled',function(){deferredInstall=null;state.ui.instDone=true;save();track('appinstalled','');try{render(true);}catch(x){}});
+window.addEventListener('appinstalled',function(){jlog('install','App installée');deferredInstall=null;state.ui.instDone=true;save();track('appinstalled','');try{render(true);}catch(x){}});
 function isStandalone(){return (window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);}
 // where : écran d'où vient le geste (accueil, bienvenue), pour le suivi. Refus dans la fenêtre du navigateur = « Plus tard ».
 function doInstall(where){
@@ -206,6 +206,7 @@ function saveRace(){
     state.done={};state.links={};state.ui.missed={};state.ui.away=[];state.ui.sent={};state.ui.race={};state.ui.welcomed=undefined;
   }
   (SETUP?trackOnce:track)(SETUP?'plan_created':'plan_changed',cls+'|'+nsess+'s|l'+d.level);
+  jlog(SETUP?'plan':'race',cfg.name+' · '+cfg.date+' · '+cfg.weeks+' semaines');
   if(SETUP)abTrack('plan');
   if(SETUP&&d.watch)watchSet(d.watch);
   if(SETUP&&loginOn()){state.ui.pendingRace=cfg;save();trackOnce('login_step',srcOf());window.scrollTo(0,0);location.reload();return;}   // rechargé : le plan de cette course est calculé pour l'aperçu

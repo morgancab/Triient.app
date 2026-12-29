@@ -267,6 +267,7 @@ function wzVerify(){
       state.sv=Object.assign(state.sv||{},{url:base,key:key,acts:acts,meta:a.meta||null,hrz:(a.meta&&a.meta.hrz)||(state.sv&&state.sv.hrz),conn:true,t:Date.now(),err:'',werr:''});
       save();
       if(acts.length&&!state.ui.gtracked){state.ui.gtracked=1;save();track('garmin_connected','wiz');}   // réussite de l'assistant
+      jlog('watch',((watchBrand()||[0,'Montre'])[1])+' · '+acts.length+' activité'+(acts.length>1?'s':''));
       wz.res={ok:true,name:j.athlete||'',count:acts.length,last:acts[0]||null};
     });
   }).catch(function(e){
@@ -454,20 +455,39 @@ function planSum(){
     });});
     wk.push(r);
   });
-  return {v:1,cw:st.s==='before'?0:st.w,wk:wk,sp:sp,ld:ld,gl:gl,mn:mn};
+  // détail des séances des 12 dernières semaines : [id, sport, titre, minutes, date, état (2 Garmin, 1 à la main, 0 pas faite, -1 à venir), activité Garmin [min, km]]
+  var ss=[],cw=st.s==='before'?0:st.w,on=statsOn();
+  if(cw)PLAN.slice(Math.max(0,cw-12),cw).forEach(function(w){w.days.forEach(function(day){var dd=isoDate(day.date);day.sessions.forEach(function(s){
+    if(s.sp==='rest'||s.sp==='race')return;
+    var a=LK.s2a[s.id],ok=isDone(s),e=a?2:ok?1:dd<=td?0:-1,row=[s.id,s.sp,String(s.title).slice(0,70),Math.round(s.min),dd,e];
+    if(a&&on)row.push([Math.round((a.d||0)/60),Math.round((a.m||0)/100)/10]);   // durée et distance de l'activité associée, avec les statistiques d'usage
+    ss.push(row);
+  });});});
+  return {v:1,cw:cw,wk:wk,sp:sp,ld:ld,gl:gl,mn:mn,ss:ss.slice(-150)};
 }
+/* Journal des actions (Suivi propriétaire → fiche du client → Historique) : séance cochée, activité Garmin associée, réglages, absences…
+   Gardé sur l'appareil puis envoyé avec la visite suivante, seulement si les statistiques d'usage sont activées. Jamais de texte libre :
+   des titres de séance et de réglage générés par l'app. jlog(k, d) : k = type d'action, d = détail court. */
+function jlog(k,d){
+  if(DEV||!acct()||!statsOn())return;
+  var q=state.ui.jq||(state.ui.jq=[]);q.push([Date.now(),k,String(d||'').slice(0,100)]);if(q.length>60)q.splice(0,q.length-60);
+  save0();acctPingSoon();
+}
+function sessLbl(s){return s?s.title+' · S'+s.w+' '+DAYS[s.d].slice(0,3).toLowerCase()+'.':'';}
 var pingTimer=null,pingSig='',pingT=0;
 function acctPingSoon(){if(!DEV&&acct()&&!pingTimer)pingTimer=setTimeout(function(){pingTimer=null;acctPing();},5000);}
 function acctPing(){
   var a=acct();if(!a)return;
   var t=SETUP?null:stats().t,b=t?{done:t.d,total:t.n,p:planSum()}:{};
   if(statsOn()){var di=devInfo(),sv=state.sv||{};b.dev=di.dev;b.inst=di.inst;b.g=sv.url&&sv.key?1:0;b.sent=Object.keys(state.ui.sent||{}).length;b.acts=(sv.acts||[]).length;}
+  var jq=statsOn()?(state.ui.jq||[]).slice(0,30):[];if(jq.length)b.j=jq;   // journal en attente
   var sig=JSON.stringify(b);
   if(sig===pingSig&&Date.now()-pingT<12e5)return;
   pingSig=sig;pingT=Date.now();
   acctCall('POST','/pub/account/ping',b).then(function(j){
     var x=acct();
     if(!j||!j.ok)pingSig='';
+    if(j&&j.ok&&jq.length){var q=state.ui.jq||[];q.splice(0,Math.min(jq.length,q.length));save0();if(q.length)acctPingSoon();}   // journal reçu : retiré de la file
     if(j&&j.ok&&j.admin&&!state.ui.own){state.ui.own=1;save0();}   // appareil du propriétaire : exclu des compteurs anonymes, même déconnecté
     if(x&&j&&j.ok&&!!x.admin!==!!j.admin){x.admin=!!j.admin;save0();safeRender();}
   }).catch(function(){pingSig='';});
@@ -574,7 +594,7 @@ function rnEnable(){
   Promise.resolve(ask).then(function(p){
     p=p||Notification.permission;
     if(p!=='granted'){state.ui.rn='off';save0();rnRefresh();toast('Notifications refusées : tu peux les autoriser dans les réglages du téléphone');return;}
-    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
+    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();jlog('notif','Rappel la veille de la course');toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
   }).catch(function(){toast('Activation impossible pour l’instant, réessaie plus tard');});
 }
 function rnDisable(){
@@ -659,7 +679,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si les statistiques d’usage sont activées, il voit aussi ta ville approximative, déduite de ta connexion, sans garder ton adresse IP. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, et, sur les 12 dernières semaines, chaque séance de ton plan avec son état : faite à la main, cochée par ta montre ou pas faite) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si les statistiques d’usage sont activées, il voit aussi ta ville approximative, déduite de ta connexion, sans garder ton adresse IP, la durée et la distance de l’activité associée à une séance cochée par ta montre (pas ton parcours ni tes données de santé), et un journal de tes actions dans l’app (séance cochée, réglage modifié, absence ajoutée…), gardé un an au plus. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP enregistrée (elle sert seulement, sur le moment, à bloquer les envois abusifs). Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+

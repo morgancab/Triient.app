@@ -481,6 +481,38 @@ svg[data-ch]{touch-action:pan-y;cursor:crosshair}
 .adm-lex b{color:var(--t1);font-weight:600}
 .adm-hl{display:flex;justify-content:space-between;padding:8px 0 4px;font-size:11.5px;color:var(--t3)}
 .adm-v{display:flex;gap:12px;padding:10px 14px;border-bottom:.5px solid var(--sep);font-size:14px}
+/* Fiche du client : ses séances (semaine par semaine) et son journal (jour par jour) */
+.adm-sum3{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
+.adm-sum3 span{display:flex;flex-direction:column;padding:8px 6px;border-radius:12px;background:var(--card2);font-size:11.5px;color:var(--t2);text-align:center}
+.adm-sum3 b{font-size:18px;color:var(--t1);font-variant-numeric:tabular-nums}
+.adm-fl2{margin:0 0 10px;padding:0;overflow:visible;flex-wrap:wrap}
+.adm-wk{margin:0 0 8px;border-radius:14px;background:var(--card2);overflow:hidden}
+.adm-wk>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:11px 14px;cursor:pointer;font-size:14px}
+.adm-wk>summary::-webkit-details-marker{display:none}
+.adm-wk>summary span{color:var(--t2);font-size:12.5px}
+.adm-wk>summary em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums}
+.adm-se{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:.5px solid var(--sep)}
+.adm-se.fut{opacity:.55}
+.adm-si{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--cb);color:var(--c)}
+.adm-sm{flex:1;min-width:0;display:flex;flex-direction:column}
+.adm-sm b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-sm small{font-size:12px;color:var(--t3)}
+.adm-sm .adm-sc{align-self:flex-start;margin-top:5px}
+.adm-sc{flex:none;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.adm-sc.g{background:rgba(215,255,58,.14);color:var(--brand,#D7FF3A)}
+.adm-sc.m{background:rgba(255,255,255,.08);color:var(--t1)}
+.adm-sc.x{background:rgba(255,69,58,.14);color:#ff7f77}
+.adm-sc.f{color:var(--t3)}
+.adm-ld{margin:14px 2px 6px;font-size:12.5px;font-weight:700;color:var(--t2)}
+.adm-ld:first-of-type{margin-top:4px}
+.adm-le{display:flex;align-items:flex-start;gap:10px;padding:7px 2px}
+.adm-le time{flex:none;width:40px;padding-top:4px;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums}
+.adm-li{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--t2)}
+.adm-le.k-s .adm-li{background:rgba(215,255,58,.14);color:var(--brand,#D7FF3A)}
+.adm-le.k-r .adm-li{background:rgba(10,132,255,.16);color:#6cb2ff}
+.adm-lt{flex:1;min-width:0;display:flex;flex-direction:column;padding-top:2px}
+.adm-lt b{font-size:13.5px;font-weight:600}
+.adm-lt small{font-size:12.5px;color:var(--t2);overflow-wrap:anywhere}
 .adm-v:last-child{border-bottom:0}
 .adm-st{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--sep);font-size:14.5px}
 .adm-st:last-child{border-bottom:0}
@@ -2391,6 +2423,11 @@ function computeLinks(){
   pairs.sort(function(x,y){return x[0]-y[0];});
   pairs.forEach(function(p){var a=p[1],s=p[2];if(used[a.id]||s2a[s.id])return;used[a.id]=1;s2a[s.id]=a;a2s[a.id]=s.id;});
   LK={s2a:s2a,a2s:a2s};
+  // journal : nouvelles séances cochées par la montre (la première fois, on retient seulement l'état, sans rien noter)
+  try{var seen=state.ui.lks,cur=Object.keys(s2a);
+    if(seen)cur.forEach(function(id){if(seen.indexOf(id)<0){var s=SBY[id],a=s2a[id];jlog('link',sessLbl(s)+(a?' ← '+Math.round((a.d||0)/60)+' min'+(a.m?', '+Math.round(a.m/100)/10+' km':''):''));}});
+    if(!seen||cur.length!==seen.length||cur.some(function(x){return seen.indexOf(x)<0;})){state.ui.lks=cur;if(typeof save0==='function')save0();}
+  }catch(e){}
 }
 function isDone(s){return !!(state.done[s.id]||LK.s2a[s.id]);}
 function doneMin(s){var a=LK.s2a[s.id];return a?Math.round(a.d/60):s.min;}
@@ -3024,6 +3061,7 @@ function saveStep(){
   for(i=0;i<list.length;i++)if(list[i].id===o.id){list[i]=o;done=true;}
   if(!done)list.push(o);
   applyAway();save();stepDraft=null;render(true);openSteps();toast(o.name+' : plan adapté');
+  jlog('step',(done?'modifiée · ':'')+o.name+' · '+o.date);
 }
 function delStep(){
   var d=stepDraft;if(!d||!d.id)return;
@@ -3431,6 +3469,7 @@ function wzVerify(){
       state.sv=Object.assign(state.sv||{},{url:base,key:key,acts:acts,meta:a.meta||null,hrz:(a.meta&&a.meta.hrz)||(state.sv&&state.sv.hrz),conn:true,t:Date.now(),err:'',werr:''});
       save();
       if(acts.length&&!state.ui.gtracked){state.ui.gtracked=1;save();track('garmin_connected','wiz');}   // réussite de l'assistant
+      jlog('watch',((watchBrand()||[0,'Montre'])[1])+' · '+acts.length+' activité'+(acts.length>1?'s':''));
       wz.res={ok:true,name:j.athlete||'',count:acts.length,last:acts[0]||null};
     });
   }).catch(function(e){
@@ -3618,20 +3657,39 @@ function planSum(){
     });});
     wk.push(r);
   });
-  return {v:1,cw:st.s==='before'?0:st.w,wk:wk,sp:sp,ld:ld,gl:gl,mn:mn};
+  // détail des séances des 12 dernières semaines : [id, sport, titre, minutes, date, état (2 Garmin, 1 à la main, 0 pas faite, -1 à venir), activité Garmin [min, km]]
+  var ss=[],cw=st.s==='before'?0:st.w,on=statsOn();
+  if(cw)PLAN.slice(Math.max(0,cw-12),cw).forEach(function(w){w.days.forEach(function(day){var dd=isoDate(day.date);day.sessions.forEach(function(s){
+    if(s.sp==='rest'||s.sp==='race')return;
+    var a=LK.s2a[s.id],ok=isDone(s),e=a?2:ok?1:dd<=td?0:-1,row=[s.id,s.sp,String(s.title).slice(0,70),Math.round(s.min),dd,e];
+    if(a&&on)row.push([Math.round((a.d||0)/60),Math.round((a.m||0)/100)/10]);   // durée et distance de l'activité associée, avec les statistiques d'usage
+    ss.push(row);
+  });});});
+  return {v:1,cw:cw,wk:wk,sp:sp,ld:ld,gl:gl,mn:mn,ss:ss.slice(-150)};
 }
+/* Journal des actions (Suivi propriétaire → fiche du client → Historique) : séance cochée, activité Garmin associée, réglages, absences…
+   Gardé sur l'appareil puis envoyé avec la visite suivante, seulement si les statistiques d'usage sont activées. Jamais de texte libre :
+   des titres de séance et de réglage générés par l'app. jlog(k, d) : k = type d'action, d = détail court. */
+function jlog(k,d){
+  if(DEV||!acct()||!statsOn())return;
+  var q=state.ui.jq||(state.ui.jq=[]);q.push([Date.now(),k,String(d||'').slice(0,100)]);if(q.length>60)q.splice(0,q.length-60);
+  save0();acctPingSoon();
+}
+function sessLbl(s){return s?s.title+' · S'+s.w+' '+DAYS[s.d].slice(0,3).toLowerCase()+'.':'';}
 var pingTimer=null,pingSig='',pingT=0;
 function acctPingSoon(){if(!DEV&&acct()&&!pingTimer)pingTimer=setTimeout(function(){pingTimer=null;acctPing();},5000);}
 function acctPing(){
   var a=acct();if(!a)return;
   var t=SETUP?null:stats().t,b=t?{done:t.d,total:t.n,p:planSum()}:{};
   if(statsOn()){var di=devInfo(),sv=state.sv||{};b.dev=di.dev;b.inst=di.inst;b.g=sv.url&&sv.key?1:0;b.sent=Object.keys(state.ui.sent||{}).length;b.acts=(sv.acts||[]).length;}
+  var jq=statsOn()?(state.ui.jq||[]).slice(0,30):[];if(jq.length)b.j=jq;   // journal en attente
   var sig=JSON.stringify(b);
   if(sig===pingSig&&Date.now()-pingT<12e5)return;
   pingSig=sig;pingT=Date.now();
   acctCall('POST','/pub/account/ping',b).then(function(j){
     var x=acct();
     if(!j||!j.ok)pingSig='';
+    if(j&&j.ok&&jq.length){var q=state.ui.jq||[];q.splice(0,Math.min(jq.length,q.length));save0();if(q.length)acctPingSoon();}   // journal reçu : retiré de la file
     if(j&&j.ok&&j.admin&&!state.ui.own){state.ui.own=1;save0();}   // appareil du propriétaire : exclu des compteurs anonymes, même déconnecté
     if(x&&j&&j.ok&&!!x.admin!==!!j.admin){x.admin=!!j.admin;save0();safeRender();}
   }).catch(function(){pingSig='';});
@@ -3738,7 +3796,7 @@ function rnEnable(){
   Promise.resolve(ask).then(function(p){
     p=p||Notification.permission;
     if(p!=='granted'){state.ui.rn='off';save0();rnRefresh();toast('Notifications refusées : tu peux les autoriser dans les réglages du téléphone');return;}
-    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
+    return rnSubscribe().then(function(){state.ui.rn='on';save0();rnRefresh();jlog('notif','Rappel la veille de la course');toast('C’est noté : rappel le '+rnEve()+' en fin de journée');});
   }).catch(function(){toast('Activation impossible pour l’instant, réessaie plus tard');});
 }
 function rnDisable(){
@@ -3823,7 +3881,7 @@ function legalHtml(){
   var p=function(t){return '<p style="font-size:14px;line-height:1.55">'+t+'</p>';};
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
-    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si les statistiques d’usage sont activées, il voit aussi ta ville approximative, déduite de ta connexion, sans garder ton adresse IP. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
+    '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, et, sur les 12 dernières semaines, chaque séance de ton plan avec son état : faite à la main, cochée par ta montre ou pas faite) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si les statistiques d’usage sont activées, il voit aussi ta ville approximative, déduite de ta connexion, sans garder ton adresse IP, la durée et la distance de l’activité associée à une séance cochée par ta montre (pas ton parcours ni tes données de santé), et un journal de tes actions dans l’app (séance cochée, réglage modifié, absence ajoutée…), gardé un an au plus. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
     p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP enregistrée (elle sert seulement, sur le moment, à bloquer les envois abusifs). Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+
@@ -3902,7 +3960,7 @@ function statsHtml(){
 }
 var deferredInstall=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredInstall=e;try{if(document.getElementById('view'))render(true);}catch(x){}});
-window.addEventListener('appinstalled',function(){deferredInstall=null;state.ui.instDone=true;save();track('appinstalled','');try{render(true);}catch(x){}});
+window.addEventListener('appinstalled',function(){jlog('install','App installée');deferredInstall=null;state.ui.instDone=true;save();track('appinstalled','');try{render(true);}catch(x){}});
 function isStandalone(){return (window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);}
 // where : écran d'où vient le geste (accueil, bienvenue), pour le suivi. Refus dans la fenêtre du navigateur = « Plus tard ».
 function doInstall(where){
@@ -4038,6 +4096,7 @@ function saveRace(){
     state.done={};state.links={};state.ui.missed={};state.ui.away=[];state.ui.sent={};state.ui.race={};state.ui.welcomed=undefined;
   }
   (SETUP?trackOnce:track)(SETUP?'plan_created':'plan_changed',cls+'|'+nsess+'s|l'+d.level);
+  jlog(SETUP?'plan':'race',cfg.name+' · '+cfg.date+' · '+cfg.weeks+' semaines');
   if(SETUP)abTrack('plan');
   if(SETUP&&d.watch)watchSet(d.watch);
   if(SETUP&&loginOn()){state.ui.pendingRace=cfg;save();trackOnce('login_step',srcOf());window.scrollTo(0,0);location.reload();return;}   // rechargé : le plan de cette course est calculé pour l'aperçu
@@ -4314,6 +4373,7 @@ function saveAway(){
   for(i=0;i<list.length;i++)if(list[i].id===o.id){list[i]=o;done=true;}
   if(!done)list.push(o);
   applyAway();save();closeSheet();render(true);
+  jlog(inj?'injury':'away',(done?'modifiée · ':'')+(o.label||(inj?'Blessure':'Absence'))+' · '+o.from+(o.to&&o.to!==o.from?' → '+o.to:''));
   toast(inj?(injAll(o)?'Plan en pause. Prends soin de toi':'Plan adapté à ta blessure'):o.label+' enregistré : plan adapté');
 }
 function delAway(){
@@ -4549,6 +4609,7 @@ function vtApply(){
   if(sc)r.sc=sc;else delete r.sc;
   if(vt)r.vt=vt;else delete r.vt;
   state.race=r;state.ui.flash='Plan mis à jour';save();
+  jlog('adjust',(sc?scTotal(sc)+' séances par semaine':'Séances par défaut')+(vt?' · heures réglées ('+Object.keys(vt).map(function(k){return {swim:'natation',bike:'vélo',run:'course'}[k];}).join(', ')+')':''));
   track('vol_adjust',[sc?'seances':'',vt?Object.keys(vt).join('+'):''].filter(Boolean).join('|')||'reset');
   // fenêtre fermée et retirée de l'adresse avant de recharger : le plan recalculé s'affiche, sans rouvrir le réglage
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
@@ -4648,6 +4709,7 @@ function wdApply(){
   l.push(e);
   if(l.every(function(x){return wdIsId({d:x.d,m:x.m||{}});}))delete r.wd;else r.wd=l;   // tout revient à la semaine d'origine : plus de réglage
   state.race=r;state.ui.flash='Semaine type mise à jour';save();
+  jlog('week',(function(){var rs=wdRest(wdDraft.P);return (rs.length?'Repos le '+wdNames(rs):'Sans repos')+' · sortie longue le '+DAYS[wdDraft.P['6.run']!=null?wdDraft.P['6.run']:6].toLowerCase();})());
   var P=wdDraft.P;track('week_order','repos-'+wdRest(P).join('')+'|long-'+P['5.bike']+'-'+P['6.run']+'|'+Object.keys(S.m).length);
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
@@ -4692,6 +4754,7 @@ function renderGear(){
 function gearApply(g){
   var p=state.ui.prof=state.ui.prof||{};
   if(g)p.gear=g;else delete p.gear;
+  jlog('gear',g?(GEAR_ALL.filter(function(x){return g[x[0]];}).map(function(x){return x[1];}).join(', ')||'Sans matériel'):'Séances d’origine');
   state.ui.flash=g?'Séances adaptées à ton matériel':'Séances d’origine';save();
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
@@ -5284,6 +5347,63 @@ function openAdmUser(id){
     admCache[id]=j;var el=document.getElementById('adm-det');if(admCur===id&&el)el.outerHTML=admDetail(j);
   }).catch(function(e){var el=document.getElementById('adm-det');if(admCur===id&&el&&!admCache[id])el.innerHTML='<p class="small muted">Fiche indisponible ('+esc(errTxt(e))+').</p>';});
 }
+/* ---------- Fiche du client : ses séances et son journal ----------
+   Séances : envoyées par son app à chaque visite (12 dernières semaines), état de chacune (cochée par la montre ou à la main, pas faite, à venir)
+   et, pour une séance cochée par la montre, la durée et la distance de l'activité associée. Filtres : toutes, faites, pas faites.
+   Historique : ses visites et le journal de ses actions (séance cochée, réglage modifié…), jour par jour. Filtres : tout, séances, réglages, visites. */
+var admSf='all',admLf='all',admLn=80;
+var ADM_SPN={swim:'Natation',bike:'Vélo',run:'Course',brick:'Enchaînement',str:'Renfo'};
+function admSessHtml(ps){
+  var L=(ps&&ps.ss)||[];
+  if(!L.length)return '<p class="small muted" style="margin:0">Pas encore reçu : le détail arrive à sa prochaine ouverture de l’app (dernière version), une fois sa prépa commencée.</p>';
+  var n={g:0,m:0,x:0};L.forEach(function(x){if(x[5]===2)n.g++;else if(x[5]===1)n.m++;else if(x[5]===0)n.x++;});
+  var f=admSf,keep=function(x){return f==='done'?x[5]>0:f==='miss'?x[5]===0:true;};
+  var wk={},order=[];
+  L.forEach(function(x){var m=/^(\d+)\./.exec(x[0]),d=parseISO(x[4]),mon=d?isoDate(addDays(d,-((d.getDay()+6)%7))):'?';if(!wk[mon]){wk[mon]={n:m?+m[1]:null,l:[],mon:mon};order.push(mon);}if(m&&!wk[mon].n)wk[mon].n=+m[1];wk[mon].l.push(x);});
+  order.sort().reverse();
+  var chip=function(x){
+    if(x[5]===2)return '<span class="adm-sc g">'+ic('watch',13)+'Montre'+(x[6]?' · '+x[6][0]+' min'+(x[6][1]?' · '+String(x[6][1]).replace('.',',')+' km':''):'')+'</span>';
+    if(x[5]===1)return '<span class="adm-sc m">'+ic('check',13)+'À la main</span>';
+    if(x[5]===0)return '<span class="adm-sc x">Pas faite</span>';
+    return '<span class="adm-sc f">À venir</span>';
+  };
+  var h='<div class="adm-sum3"><span><b>'+(n.g+n.m)+'</b> faites</span><span><b>'+n.g+'</b> par la montre</span><span><b>'+n.m+'</b> à la main</span><span><b>'+n.x+'</b> pas faites</span></div>'+
+    '<div class="adm-fl adm-fl2" role="group" aria-label="Filtrer les séances">'+[['all','Toutes'],['done','Faites'],['miss','Pas faites']].map(function(o){return '<button data-act="admsf" data-v="'+o[0]+'" aria-pressed="'+(f===o[0])+'">'+o[1]+'</button>';}).join('')+'</div>';
+  var shown=0,opened=false;
+  order.forEach(function(k,i){
+    var w=wk[k],l=w.l.filter(keep);if(!l.length)return;shown++;
+    var dn=w.l.filter(function(x){return x[5]>0;}).length,pl=w.l.filter(function(x){return x[5]>=0;}).length,d=parseISO(k),op=!opened&&pl>0;   // s'ouvre : la semaine la plus récente qui a déjà des séances passées
+    if(op)opened=true;
+    h+='<details class="adm-wk"'+(op?' open':'')+'><summary><b>'+(w.n?'Semaine '+w.n:'Semaine')+'</b><span>'+(d?'du '+esc(fmtDay(d)):'')+'</span><em>'+(pl?dn+' / '+pl+' faite'+(dn>1?'s':''):'à venir')+'</em></summary>'+
+      l.map(function(x){var dd=parseISO(x[4]);return '<div class="adm-se sp-'+x[1]+(x[5]===-1?' fut':'')+'"><span class="adm-si">'+ic(x[1],15)+'</span><span class="adm-sm"><b>'+esc(x[2])+'</b><small>'+(dd?esc(DAYS[(dd.getDay()+6)%7].slice(0,3).toLowerCase()+'. '+fmtDay(dd)):'')+' · '+fm(x[3])+'</small>'+chip(x)+'</span></div>';}).join('')+'</details>';
+  });
+  if(!shown)h+='<p class="small muted" style="margin:8px 0 0">Aucune séance dans ce filtre.</p>';
+  return h;
+}
+var ADM_LOG={check:['check','Séance cochée','s'],uncheck:['undo','Séance décochée','s'],link:['watch','Cochée par la montre','s'],plan:['race','Plan créé','r'],race:['race','Course changée','r'],
+  adjust:['plan','Séances et heures réglées','r'],week:['swap','Semaine type changée','r'],gear:['bag','Matériel mis à jour','r'],away:['week','Absence','r'],injury:['alert','Blessure déclarée','r'],
+  step:['race','Course intermédiaire','r'],notif:['bell','Rappel activé','r'],watch:['watch','Montre connectée','r'],install:['phone','App installée','r'],visit:['home','Visite','v'],login:['lock','Connexion Google','v']};
+function admLogHtml(j){
+  var E=[];
+  (j.log||[]).forEach(function(x){if(ADM_LOG[x.k])E.push({t:x.t,k:x.k,d:x.d||''});});
+  (j.visits||[]).forEach(function(v){E.push({t:v.t,k:v.kind==='login'?'login':'visit',d:v.kind==='login'?'':(v.device||'')});});
+  E.sort(function(a,b){return b.t-a.t;});
+  var f=admLf,L=E.filter(function(x){return f==='all'||ADM_LOG[x.k][2]===({sess:'s',set:'r',visit:'v'})[f];});
+  var cnt={s:0,r:0,v:0};E.forEach(function(x){cnt[ADM_LOG[x.k][2]]++;});
+  var h='<div class="adm-fl adm-fl2" role="group" aria-label="Filtrer l’historique">'+[['all','Tout',E.length],['sess','Séances',cnt.s],['set','Réglages',cnt.r],['visit','Visites',cnt.v]].map(function(o){return '<button data-act="admlf" data-v="'+o[0]+'" aria-pressed="'+(f===o[0])+'">'+o[1]+' <span>'+o[2]+'</span></button>';}).join('')+'</div>';
+  if(!(j.log||[]).length)h+='<p class="small muted" style="margin:0 0 10px">Le journal de ses actions démarre à sa prochaine ouverture de l’app (dernière version), s’il garde les statistiques d’usage activées. En attendant : ses visites.</p>';
+  if(!L.length)return h+'<p class="small muted" style="margin:0">Rien dans ce filtre.</p>';
+  var today0=isoDate(today()),yest=isoDate(addDays(today(),-1)),last='',shown=L.slice(0,admLn);
+  shown.forEach(function(x){
+    var dt=new Date(x.t),dk=isoDate(dt),m=ADM_LOG[x.k];
+    if(dk!==last){last=dk;h+='<div class="adm-ld">'+(dk===today0?'Aujourd’hui':dk===yest?'Hier':esc(DAYS[(dt.getDay()+6)%7]+' '+fmtDay(dt)+(dt.getFullYear()!==today().getFullYear()?' '+dt.getFullYear():'')))+'</div>';}
+    var dd=esc(x.d).replace(/\d{4}-\d{2}-\d{2}/g,function(z){var q=parseISO(z);return q?fmtDay(q):z;});   // dates du journal en clair
+    h+='<div class="adm-le k-'+m[2]+'"><time>'+admHM(dt)+'</time><span class="adm-li">'+ic(m[0],14)+'</span><span class="adm-lt"><b>'+m[1]+'</b>'+(x.d?'<small>'+dd+'</small>':'')+'</span></div>';
+  });
+  if(L.length>shown.length)h+='<button class="rst" data-act="admlmore">Afficher les '+Math.min(80,L.length-shown.length)+' suivantes</button>';
+  return h;
+}
+function admDetailRefresh(){var el=document.getElementById('adm-det');if(el&&admCur&&admCache[admCur])el.outerHTML=admDetail(admCache[admCur]);}
 function admDetail(j){
   var u=j.user,r=j.race,p=j.plan,vs=j.visits||[],kv=function(k,v){return '<div class="adm-kv"><span>'+k+'</span><b>'+v+'</b></div>';};
   var yn=function(v,a,b){return v==null?'<span class="muted">Inconnu</span>':v?a:b;},grp2=function(t,rows,def){var p=t.split(' · ');return admFoldHtml('adm-u-'+p[0].toLowerCase().replace(/[^a-z]+/g,'-'),t,'','<div class="scard">'+rows+'</div>',def);};
@@ -5298,6 +5418,7 @@ function admDetail(j){
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
   else h+=grp2('Plan',kv('Course','<span class="muted">Aucun plan créé</span>'));
   if(r)h+=grp2('Son plan, semaine par semaine',admPlanZoom(j.ps,r),true);
+  if(r)h+=admFoldHtml('adm-u-seances','Ses séances',(j.ps&&j.ps.ss&&j.ps.ss.length)?'12 dernières semaines':'',admSessHtml(j.ps),true);
   var sts=(j.steps||[]).slice().sort(function(x,y){return x.date>y.date?1:-1;});
   if(r)h+=grp2('Courses intermédiaires'+(sts.length?' · '+sts.length:''),sts.length?sts.map(function(st){
     var sd=parseISO(st.date),k=STEP_K[st.kind]?st.kind:'tri';
@@ -5316,7 +5437,7 @@ function admDetail(j){
   if((j.devices||[]).length)h+=grp2('Appareils · '+j.devices.length,j.devices.map(function(x){
     var t=[x.n?x.n+' visite'+(x.n>1?'s':''):'',x.garmin===1?'Garmin':x.garmin===0?'sans Garmin':'',x.sent?x.sent+' envoi'+(x.sent>1?'s':'')+' montre':'','vu '+admWhen(x.last)].filter(Boolean);
     return '<div class="adm-kv"><span>'+esc(x.device||'Inconnu')+'</span><b>'+esc(t.join(' · '))+'</b></div>';}).join(''));
-  h+=grp2('Historique',vs.length?vs.slice(0,60).map(function(v){return '<div class="adm-v"><time>'+esc(admWhen(v.t))+'</time><span>'+(v.kind==='login'?'<b>Connexion Google</b>':esc(v.device||'Visite'))+'</span></div>';}).join(''):'<div class="adm-kv"><span>Aucune visite enregistrée pour l’instant</span></div>');
+  h+=admFoldHtml('adm-u-historique','Historique',(j.log||[]).length?(j.log||[]).length+' action'+((j.log||[]).length>1?'s':''):'',admLogHtml(j),true);
   h+='<p class="small muted" style="margin:12px 4px 0">Installation, Garmin et envois vers la montre réunissent tous ses appareils : oui si c’est vrai sur au moins un, et le plus grand nombre d’envois. Ces informations ne sont connues que si l’utilisateur a gardé les statistiques d’usage activées, et seulement depuis cette version de l’app.</p>';
   return '<div id="adm-det">'+h+'</div>';
 }
@@ -5761,6 +5882,7 @@ document.addEventListener('click',function(e){
     if(la){state.links[la.id]=0;delete state.done[d.id];}
     else if(state.done[d.id])delete state.done[d.id];else state.done[d.id]=true;
     save();render(true);
+    jlog(isDone(SBY[d.id])?'check':'uncheck',sessLbl(SBY[d.id]));
     if(isDone(SBY[d.id])&&navigator.vibrate)try{navigator.vibrate(12);}catch(x){}
   }
   else if(a==='open'){openSet[d.id]=!(openSet[d.id]);var card=el.closest('.sess');card.classList.toggle('open',openSet[d.id]);el.setAttribute('aria-expanded',openSet[d.id]);}
@@ -5773,7 +5895,7 @@ document.addEventListener('click',function(e){
   }
   else if(a==='doinstall')doInstall(d.v);
   else if(a==='instlater')instLater(false);
-  else if(a==='instfait'){track('install_click','etape:fait');openWelcome();}
+  else if(a==='instfait'){track('install_click','etape:fait');jlog('install','App installée (déclarée)');openWelcome();}
   else if(a==='instplustard'){track('install_later','etape');instLater(true);openWelcome();}
   else if(a==='stayin'){state.ui.stayIn=1;save0();render(false);}
   else if(a==='inappcopy')inAppCopy();
@@ -5899,7 +6021,10 @@ document.addEventListener('click',function(e){
   else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}
   else if(a==='admpushtest')admPushTest();
   else if(a==='admdays'){admDays=+d.v;if(!admDays&&!admFrom){admTo=isoDate(today());admFrom=isoDate(addDays(today(),-29));}adminEv=null;render(true);adminLoad();}
-  else if(a==='admuser')openAdmUser(d.id);
+  else if(a==='admuser'){admSf='all';admLf='all';admLn=80;openAdmUser(d.id);}
+  else if(a==='admsf'){admSf=d.v;admDetailRefresh();}
+  else if(a==='admlf'){admLf=d.v;admLn=80;admDetailRefresh();}
+  else if(a==='admlmore'){admLn+=80;admDetailRefresh();}
   else if(a==='steps'){stepDraft=null;openSteps();}
   else if(a==='stepnew'){stepDraft=stepNew();renderStep();}
   else if(a==='stepedit')openStepEdit(d.id);
@@ -7135,7 +7260,7 @@ if(DEV){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 
-window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,AB:AB,abVar:abVar,admFilter:admFilter,admOverview:admOverview,admMeter:admMeter,admUser:admUser,vAdmin:vAdmin,admSet:function(d,e,o){adminD=d;adminEv=e;adminT=Date.now();o=o||{};if(o.tab)admTab=o.tab;if(o.fl)admFl=o.fl;if(o.q!=null)admQ=o.q;if(o.sort)admSort=o.sort;},abProb:abProb,abNeed:abNeed,admAb:admAb,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,vtScSet:vtScSet,openWd:openWd,wdSet:wdSet,wdReset:wdReset,wdTplList:wdTplList,wdApply:wdApply,wdTpl:wdTpl,wdTips:wdTips,wdDraft:function(){return wdDraft;},wdFrom:function(v){wdDraft.from=v;},vtSc:vtSc,vtCanDec:vtCanDec,vtCanInc:vtCanInc,vtDraft:function(){return vtDraft;},spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
+window.IM={fm:fm,fh:fh,hms:hms,PHASES:PHASES,BLOCKS:BLOCKS,KINDS:KINDS,T_TAPER:T_TAPER,stepOps:stepOps,VIEWS:VIEWS,missedList:missedList,missAdvice:missAdvice,missDo:missDo,missUndo:missUndo,missAll:missAll,isMissed:isMissed,openWiz:openWiz,wzVerify:wzVerify,acctBoot:acctBoot,planSum:planSum,acctPing:acctPing,rnCard:rnCard,rnSettingsHtml:rnSettingsHtml,rnEnable:rnEnable,admPushHtml:admPushHtml,admPlanZoom:admPlanZoom,admToNudge:admToNudge,admAdh:admAdh,cloudPayload:cloudPayload,cloudApply:cloudApply,devInfo:devInfo,admAnalytics:admAnalytics,admDetail:admDetail,gatePreview:function(c){pubCfg=c;renderGate();},inAppName:inAppName,srcOf:srcOf,lgsWeek:lgsWeek,inAppHtml:inAppHtml,instHtml:instHtml,instDue:instDue,instWay:instWay,instLater:instLater,admMapPts:admMapPts,admMapHtml:admMapHtml,AB:AB,abVar:abVar,admFilter:admFilter,admSessHtml:admSessHtml,admLogHtml:admLogHtml,jlog:jlog,admOverview:admOverview,admMeter:admMeter,admUser:admUser,vAdmin:vAdmin,admSet:function(d,e,o){adminD=d;adminEv=e;adminT=Date.now();o=o||{};if(o.tab)admTab=o.tab;if(o.fl)admFl=o.fl;if(o.q!=null)admQ=o.q;if(o.sort)admSort=o.sort;},abProb:abProb,abNeed:abNeed,admAb:admAb,admPerHtml:admPerHtml,admPer:function(d,f,t){if(d!==undefined)admDays=d;if(f!==undefined)admFrom=f;if(t!==undefined)admTo=t;return {days:admDays,from:admFrom,to:admTo,span:admSpan(),lbl:admPerLbl()};},draft:function(d){if(d!==undefined)raceDraft=d;return raceDraft;},watchOf:watchOf,watchPush:watchPush,renderWiz:renderWiz,wzState:function(){return wz;},planPack:planPack,planUnpack:planUnpack,planHandoffLink:planHandoffLink,openInstallStep:openInstallStep,firstRun:firstRun,openWelcome:openWelcome,gearize:gearize,GEAR:GEAR,openGear:openGear,loginPreview:function(c,r){pubCfg=c;state.ui.pendingRace=r;renderLoginStep();},gateNeeded:gateNeeded,acctLogin:acctLogin,catSearch:catSearch,wtResults:wtResults,wtFormat:wtFormat,pickRace:pickRace,NSESS:NSESS,planSpan:planSpan,newRaceDraft:newRaceDraft,raceFormHtml:raceFormHtml,saveRace:saveRace,applyAway:applyAway,VOL:VOL,VOL0:VOL0,volPlan:volPlan,scDefault:scDefault,scTotal:scTotal,vtMove:vtMove,vtScOut:vtScOut,vtScSet:vtScSet,openWd:openWd,wdSet:wdSet,wdReset:wdReset,wdTplList:wdTplList,wdApply:wdApply,wdTpl:wdTpl,wdTips:wdTips,wdDraft:function(){return wdDraft;},wdFrom:function(v){wdDraft.from=v;},vtSc:vtSc,vtCanDec:vtCanDec,vtCanInc:vtCanInc,vtDraft:function(){return vtDraft;},spMin:spMin,spRange:spRange,adjVol:adjVol,openVt:openVt,vtSlide:vtSlide,vtApply:vtApply,awayDesc:awayDesc,awayTo:awayTo,injBack:injBack,injCard:injCard,newAwayDraft:newAwayDraft,adaptFields:adaptFields,estKm:estKm,detailBody:detailBody,wkBlocks:wkBlocks,pushSession:pushSession,pushPreview:pushPreview,clearPreview:clearPreview,wkText:wkText,evOf:evOf,ALLS:ALLS,tx:tx,autoProf:autoProf,estRace:estRace,estAll:estAll,raceParams:raceParams,PLAN:PLAN,stats:stats,status:status,computeLinks:computeLinks,links:function(){return LK;},state:state,actSport:actSport};
 applyAway();
 try{
   if(RCFG.migrate&&!state.ui.seen){state.ui.seen=1;save();}

@@ -64,6 +64,11 @@ function computeLinks(){
   pairs.sort(function(x,y){return x[0]-y[0];});
   pairs.forEach(function(p){var a=p[1],s=p[2];if(used[a.id]||s2a[s.id])return;used[a.id]=1;s2a[s.id]=a;a2s[a.id]=s.id;});
   LK={s2a:s2a,a2s:a2s};
+  // journal : nouvelles séances cochées par la montre (la première fois, on retient seulement l'état, sans rien noter)
+  try{var seen=state.ui.lks,cur=Object.keys(s2a);
+    if(seen)cur.forEach(function(id){if(seen.indexOf(id)<0){var s=SBY[id],a=s2a[id];jlog('link',sessLbl(s)+(a?' ← '+Math.round((a.d||0)/60)+' min'+(a.m?', '+Math.round(a.m/100)/10+' km':''):''));}});
+    if(!seen||cur.length!==seen.length||cur.some(function(x){return seen.indexOf(x)<0;})){state.ui.lks=cur;if(typeof save0==='function')save0();}
+  }catch(e){}
 }
 function isDone(s){return !!(state.done[s.id]||LK.s2a[s.id]);}
 function doneMin(s){var a=LK.s2a[s.id];return a?Math.round(a.d/60):s.min;}

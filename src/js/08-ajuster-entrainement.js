@@ -175,6 +175,7 @@ function vtApply(){
   if(sc)r.sc=sc;else delete r.sc;
   if(vt)r.vt=vt;else delete r.vt;
   state.race=r;state.ui.flash='Plan mis à jour';save();
+  jlog('adjust',(sc?scTotal(sc)+' séances par semaine':'Séances par défaut')+(vt?' · heures réglées ('+Object.keys(vt).map(function(k){return {swim:'natation',bike:'vélo',run:'course'}[k];}).join(', ')+')':''));
   track('vol_adjust',[sc?'seances':'',vt?Object.keys(vt).join('+'):''].filter(Boolean).join('|')||'reset');
   // fenêtre fermée et retirée de l'adresse avant de recharger : le plan recalculé s'affiche, sans rouvrir le réglage
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
@@ -274,6 +275,7 @@ function wdApply(){
   l.push(e);
   if(l.every(function(x){return wdIsId({d:x.d,m:x.m||{}});}))delete r.wd;else r.wd=l;   // tout revient à la semaine d'origine : plus de réglage
   state.race=r;state.ui.flash='Semaine type mise à jour';save();
+  jlog('week',(function(){var rs=wdRest(wdDraft.P);return (rs.length?'Repos le '+wdNames(rs):'Sans repos')+' · sortie longue le '+DAYS[wdDraft.P['6.run']!=null?wdDraft.P['6.run']:6].toLowerCase();})());
   var P=wdDraft.P;track('week_order','repos-'+wdRest(P).join('')+'|long-'+P['5.bike']+'-'+P['6.run']+'|'+Object.keys(S.m).length);
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
@@ -318,6 +320,7 @@ function renderGear(){
 function gearApply(g){
   var p=state.ui.prof=state.ui.prof||{};
   if(g)p.gear=g;else delete p.gear;
+  jlog('gear',g?(GEAR_ALL.filter(function(x){return g[x[0]];}).map(function(x){return x[1];}).join(', ')||'Sans matériel'):'Séances d’origine');
   state.ui.flash=g?'Séances adaptées à ton matériel':'Séances d’origine';save();
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();

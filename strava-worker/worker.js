@@ -215,6 +215,7 @@ async function accountRoutes(req, url, env) {
     await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(sub).run();
     try { await env.DB.prepare('DELETE FROM visits WHERE user_id = ?').bind(sub).run(); } catch (e) { /* table absente */ }
     try { await env.DB.prepare('DELETE FROM devices WHERE user_id = ?').bind(sub).run(); } catch (e) { /* table absente */ }
+    try { await env.DB.prepare('DELETE FROM ulog WHERE user_id = ?').bind(sub).run(); } catch (e) { /* table absente */ }
     try { await env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(sub).run(); await env.DB.prepare('DELETE FROM push_log WHERE user_id = ?').bind(sub).run(); } catch (e) { /* tables absentes */ }
     return json({ ok: true });
   }
@@ -237,10 +238,12 @@ async function accountRoutes(req, url, env) {
     let visits = [], devices = [];
     try { devices = ((await env.DB.prepare('SELECT device, installed, garmin, sent, acts, first, last FROM devices WHERE user_id = ? ORDER BY last DESC').bind(sub).all()).results || []).map((x) => ({ device: x.device, app_installed: x.installed == null ? null : !!x.installed, garmin_connected: x.garmin == null ? null : !!x.garmin, sessions_sent_to_watch: x.sent, garmin_activities: x.acts, first_seen: new Date(x.first).toISOString(), last_seen: new Date(x.last).toISOString() })); } catch (e) { devices = []; }
     try { visits = ((await env.DB.prepare('SELECT t, kind, device, installed FROM visits WHERE user_id = ? ORDER BY t DESC').bind(sub).all()).results || []).map((x) => ({ date: new Date(x.t).toISOString(), type: x.kind === 'login' ? 'connexion' : 'visite', device: x.device, installed: x.installed })); } catch (e) { visits = []; }
+    let journal = [];   // journal des actions (schema10.sql)
+    try { journal = ((await env.DB.prepare('SELECT t, k, d FROM ulog WHERE user_id = ? ORDER BY t DESC').bind(sub).all()).results || []).map((x) => ({ date: new Date(x.t).toISOString(), action: x.k, detail: x.d })); } catch (e) { /* table absente */ }
     let data = null;
     try { data = u.data ? JSON.parse(u.data) : null; } catch (e) { data = null; }
     if (data && data.gks) { delete data.gks; data.garmin_key = 'enregistrée, chiffrée'; }
-    return json({ ok: true, export: { email: u.email, name: u.name, created: new Date(u.created).toISOString(), last_login: new Date(u.last_login).toISOString(), last_seen: u.last_seen ? new Date(u.last_seen).toISOString() : null, sessions_done: u.prog_done, sessions_total: u.prog_total, device: u.device || null, app_installed: u.installed == null ? null : !!u.installed, garmin_connected: u.garmin == null ? null : !!u.garmin, sessions_sent_to_watch: u.sent, garmin_activities: u.acts, visits_count: u.visits, devices, visits, plan_data: data } });
+    return json({ ok: true, export: { journal, email: u.email, name: u.name, created: new Date(u.created).toISOString(), last_login: new Date(u.last_login).toISOString(), last_seen: u.last_seen ? new Date(u.last_seen).toISOString() : null, sessions_done: u.prog_done, sessions_total: u.prog_total, device: u.device || null, app_installed: u.installed == null ? null : !!u.installed, garmin_connected: u.garmin == null ? null : !!u.garmin, sessions_sent_to_watch: u.sent, garmin_activities: u.acts, visits_count: u.visits, devices, visits, plan_data: data } });
   }
   // Visite : dernière visite + progression (séances faites / prévues, calculées sur l'appareil car les coches Garmin n'existent que là).
   // Si l'utilisateur n'a pas désactivé les statistiques, l'app ajoute : appareil (« iPhone · Safari »), app installée, Garmin connecté,
@@ -270,6 +273,18 @@ async function accountRoutes(req, url, env) {
       // résumé du plan semaine par semaine (schema7.sql) : ignoré tant que la colonne n'existe pas
       const ps = cleanPlanSum(b.p);
       if (ps) { try { await env.DB.prepare('UPDATE users SET plan_sum = ? WHERE id = ?').bind(JSON.stringify(ps), sub).run(); } catch (e) { /* schema7.sql pas encore appliqué */ } }
+      // journal des actions (schema10.sql) : types connus, détail court sans balise, dates plausibles ; 500 lignes et un an au plus par compte
+      if (Array.isArray(b.j) && b.j.length) {
+        try {
+          for (const x of b.j.slice(0, 30)) {
+            if (!Array.isArray(x) || !ULOG_KINDS.has(x[1])) continue;
+            const t = Number(x[0]);
+            if (!(t > now - 60 * 86400000 && t < now + 86400000)) continue;
+            await env.DB.prepare('INSERT INTO ulog (user_id, t, k, d) VALUES (?, ?, ?, ?)').bind(sub, Math.round(t), x[1], String(x[2] || '').replace(/[<>]/g, '').slice(0, 120)).run();
+          }
+          await env.DB.prepare('DELETE FROM ulog WHERE user_id = ? AND (t < ? OR t < (SELECT t FROM ulog WHERE user_id = ? ORDER BY t DESC LIMIT 1 OFFSET 499))').bind(sub, now - 365 * 86400000, sub).run();
+        } catch (e) { /* schema10.sql pas encore appliqué */ }
+      }
       // première visite suivie (visits encore vide) : comptée même si l'ancienne version de l'app venait de passer
       if (dev && prev && (prev.visits == null || !prev.last_seen || now - prev.last_seen > 30 * 60000)) {
         await env.DB.prepare("INSERT INTO visits (user_id, t, kind, device, installed) VALUES (?, ?, 'visit', ?, ?)").bind(sub, now, dev, inst).run();
@@ -361,19 +376,31 @@ async function adminUser(req, url, env) {
     // Courses intermédiaires, champs utiles seulement
     steps: (Array.isArray(d && d.st) ? d.st : []).slice(0, 50).map((x) => ({ name: String(x.name || '').slice(0, 120), city: String(x.city || '').slice(0, 80), kind: x.kind, format: x.format, distM: Number(x.distM) || 0, date: x.date, prio: x.prio, added: x.added })),
     visits, devices,
+    log: await (async () => { try { return (await env.DB.prepare('SELECT t, k, d FROM ulog WHERE user_id = ? ORDER BY t DESC LIMIT 300').bind(id).all()).results || []; } catch (e) { return []; } })(),   // journal des actions (schema10.sql)
     ps: parsePlanSum(u.plan_sum),   // résumé du plan semaine par semaine (null tant que son app ne l'a pas envoyé)
   });
 }
-/* Résumé du plan envoyé par l'app à chaque visite : seulement des nombres (séances prévues / faites, minutes), jamais de texte libre.
+/* Résumé du plan envoyé par l'app à chaque visite : des nombres (séances prévues / faites, minutes) et, pour les 12 dernières semaines, le titre
+   de chaque séance tel que l'app le génère (jamais de texte saisi par la personne), son état et la durée / distance de l'activité Garmin associée.
    { cw: semaine en cours (0 = pas commencé), wk: [[prévues, faites, min prévues, min faites], …] (60 semaines max),
      sp: { sport: [mêmes 4 nombres, séances passées seulement] }, ld: dernière séance faite (AAAA-MM-JJ), gl / mn: cochées par Garmin / à la main } */
+const ULOG_KINDS = new Set(['check', 'uncheck', 'link', 'plan', 'race', 'adjust', 'week', 'gear', 'away', 'injury', 'step', 'notif', 'watch', 'install']);
 function cleanPlanSum(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.wk) || !p.wk.length || p.wk.length > 60) return null;
   const int = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
   const four = (a) => (Array.isArray(a) ? [int(a[0], 500), int(a[1], 500), int(a[2], 100000), int(a[3], 100000)] : [0, 0, 0, 0]);
   const sp = {};
   if (p.sp && typeof p.sp === 'object') for (const k of ['swim', 'bike', 'run', 'brick', 'str']) if (p.sp[k]) sp[k] = four(p.sp[k]);
-  return { v: 1, cw: int(p.cw, 60), wk: p.wk.map(four), sp, ld: /^\d{4}-\d{2}-\d{2}$/.test(p.ld || '') ? p.ld : '', gl: int(p.gl, 5000), mn: int(p.mn, 5000) };
+  // détail des séances des 12 dernières semaines : [id, sport, titre, minutes, date, état (-1 à 2), activité Garmin [min, km] facultative]
+  const SPS = ['swim', 'bike', 'run', 'brick', 'str'];
+  const ss = (Array.isArray(p.ss) ? p.ss : []).slice(-150).map((x) => {
+    if (!Array.isArray(x) || typeof x[0] !== 'string' || !/^(\d{1,2}\.\d\.[a-z]{3,5}|st\.[\w-]{1,30})$/.test(x[0]) || !SPS.includes(x[1])) return null;
+    const e = Number.isInteger(x[5]) && x[5] >= -1 && x[5] <= 2 ? x[5] : 0, a = Array.isArray(x[6]) ? [int(x[6][0], 1500), Math.max(0, Math.min(400, Number(x[6][1]) || 0))] : null;
+    const r = [x[0], x[1], String(x[2] || '').replace(/[<>]/g, '').slice(0, 70), int(x[3], 1000), /^\d{4}-\d{2}-\d{2}$/.test(x[4] || '') ? x[4] : '', e];
+    if (a) r.push(a);
+    return r;
+  }).filter(Boolean);
+  return { v: 1, cw: int(p.cw, 60), wk: p.wk.map(four), sp, ld: /^\d{4}-\d{2}-\d{2}$/.test(p.ld || '') ? p.ld : '', gl: int(p.gl, 5000), mn: int(p.mn, 5000), ...(ss.length ? { ss } : {}) };
 }
 /* Ville approximative de la connexion, donnée par Cloudflare (request.cf) : jamais l'adresse IP. Coordonnées de la ville, arrondies à 0,1°. */
 function cfLoc(req) {

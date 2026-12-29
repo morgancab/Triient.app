@@ -157,6 +157,7 @@ function saveAway(){
   for(i=0;i<list.length;i++)if(list[i].id===o.id){list[i]=o;done=true;}
   if(!done)list.push(o);
   applyAway();save();closeSheet();render(true);
+  jlog(inj?'injury':'away',(done?'modifiée · ':'')+(o.label||(inj?'Blessure':'Absence'))+' · '+o.from+(o.to&&o.to!==o.from?' → '+o.to:''));
   toast(inj?(injAll(o)?'Plan en pause. Prends soin de toi':'Plan adapté à ta blessure'):o.label+' enregistré : plan adapté');
 }
 function delAway(){

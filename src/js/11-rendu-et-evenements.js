@@ -47,6 +47,7 @@ document.addEventListener('click',function(e){
     if(la){state.links[la.id]=0;delete state.done[d.id];}
     else if(state.done[d.id])delete state.done[d.id];else state.done[d.id]=true;
     save();render(true);
+    jlog(isDone(SBY[d.id])?'check':'uncheck',sessLbl(SBY[d.id]));
     if(isDone(SBY[d.id])&&navigator.vibrate)try{navigator.vibrate(12);}catch(x){}
   }
   else if(a==='open'){openSet[d.id]=!(openSet[d.id]);var card=el.closest('.sess');card.classList.toggle('open',openSet[d.id]);el.setAttribute('aria-expanded',openSet[d.id]);}
@@ -59,7 +60,7 @@ document.addEventListener('click',function(e){
   }
   else if(a==='doinstall')doInstall(d.v);
   else if(a==='instlater')instLater(false);
-  else if(a==='instfait'){track('install_click','etape:fait');openWelcome();}
+  else if(a==='instfait'){track('install_click','etape:fait');jlog('install','App installée (déclarée)');openWelcome();}
   else if(a==='instplustard'){track('install_later','etape');instLater(true);openWelcome();}
   else if(a==='stayin'){state.ui.stayIn=1;save0();render(false);}
   else if(a==='inappcopy')inAppCopy();
@@ -185,7 +186,10 @@ document.addEventListener('click',function(e){
   else if(a==='rnno'){state.ui.rn='off';save0();render(true);toast('D’accord : tu pourras l’activer dans Réglages → Ma course');}
   else if(a==='admpushtest')admPushTest();
   else if(a==='admdays'){admDays=+d.v;if(!admDays&&!admFrom){admTo=isoDate(today());admFrom=isoDate(addDays(today(),-29));}adminEv=null;render(true);adminLoad();}
-  else if(a==='admuser')openAdmUser(d.id);
+  else if(a==='admuser'){admSf='all';admLf='all';admLn=80;openAdmUser(d.id);}
+  else if(a==='admsf'){admSf=d.v;admDetailRefresh();}
+  else if(a==='admlf'){admLf=d.v;admLn=80;admDetailRefresh();}
+  else if(a==='admlmore'){admLn+=80;admDetailRefresh();}
   else if(a==='steps'){stepDraft=null;openSteps();}
   else if(a==='stepnew'){stepDraft=stepNew();renderStep();}
   else if(a==='stepedit')openStepEdit(d.id);

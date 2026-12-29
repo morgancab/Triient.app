@@ -593,6 +593,7 @@ function saveStep(){
   for(i=0;i<list.length;i++)if(list[i].id===o.id){list[i]=o;done=true;}
   if(!done)list.push(o);
   applyAway();save();stepDraft=null;render(true);openSteps();toast(o.name+' : plan adapté');
+  jlog('step',(done?'modifiée · ':'')+o.name+' · '+o.date);
 }
 function delStep(){
   var d=stepDraft;if(!d||!d.id)return;

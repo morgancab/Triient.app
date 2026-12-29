@@ -153,6 +153,63 @@ function openAdmUser(id){
     admCache[id]=j;var el=document.getElementById('adm-det');if(admCur===id&&el)el.outerHTML=admDetail(j);
   }).catch(function(e){var el=document.getElementById('adm-det');if(admCur===id&&el&&!admCache[id])el.innerHTML='<p class="small muted">Fiche indisponible ('+esc(errTxt(e))+').</p>';});
 }
+/* ---------- Fiche du client : ses séances et son journal ----------
+   Séances : envoyées par son app à chaque visite (12 dernières semaines), état de chacune (cochée par la montre ou à la main, pas faite, à venir)
+   et, pour une séance cochée par la montre, la durée et la distance de l'activité associée. Filtres : toutes, faites, pas faites.
+   Historique : ses visites et le journal de ses actions (séance cochée, réglage modifié…), jour par jour. Filtres : tout, séances, réglages, visites. */
+var admSf='all',admLf='all',admLn=80;
+var ADM_SPN={swim:'Natation',bike:'Vélo',run:'Course',brick:'Enchaînement',str:'Renfo'};
+function admSessHtml(ps){
+  var L=(ps&&ps.ss)||[];
+  if(!L.length)return '<p class="small muted" style="margin:0">Pas encore reçu : le détail arrive à sa prochaine ouverture de l’app (dernière version), une fois sa prépa commencée.</p>';
+  var n={g:0,m:0,x:0};L.forEach(function(x){if(x[5]===2)n.g++;else if(x[5]===1)n.m++;else if(x[5]===0)n.x++;});
+  var f=admSf,keep=function(x){return f==='done'?x[5]>0:f==='miss'?x[5]===0:true;};
+  var wk={},order=[];
+  L.forEach(function(x){var m=/^(\d+)\./.exec(x[0]),d=parseISO(x[4]),mon=d?isoDate(addDays(d,-((d.getDay()+6)%7))):'?';if(!wk[mon]){wk[mon]={n:m?+m[1]:null,l:[],mon:mon};order.push(mon);}if(m&&!wk[mon].n)wk[mon].n=+m[1];wk[mon].l.push(x);});
+  order.sort().reverse();
+  var chip=function(x){
+    if(x[5]===2)return '<span class="adm-sc g">'+ic('watch',13)+'Montre'+(x[6]?' · '+x[6][0]+' min'+(x[6][1]?' · '+String(x[6][1]).replace('.',',')+' km':''):'')+'</span>';
+    if(x[5]===1)return '<span class="adm-sc m">'+ic('check',13)+'À la main</span>';
+    if(x[5]===0)return '<span class="adm-sc x">Pas faite</span>';
+    return '<span class="adm-sc f">À venir</span>';
+  };
+  var h='<div class="adm-sum3"><span><b>'+(n.g+n.m)+'</b> faites</span><span><b>'+n.g+'</b> par la montre</span><span><b>'+n.m+'</b> à la main</span><span><b>'+n.x+'</b> pas faites</span></div>'+
+    '<div class="adm-fl adm-fl2" role="group" aria-label="Filtrer les séances">'+[['all','Toutes'],['done','Faites'],['miss','Pas faites']].map(function(o){return '<button data-act="admsf" data-v="'+o[0]+'" aria-pressed="'+(f===o[0])+'">'+o[1]+'</button>';}).join('')+'</div>';
+  var shown=0,opened=false;
+  order.forEach(function(k,i){
+    var w=wk[k],l=w.l.filter(keep);if(!l.length)return;shown++;
+    var dn=w.l.filter(function(x){return x[5]>0;}).length,pl=w.l.filter(function(x){return x[5]>=0;}).length,d=parseISO(k),op=!opened&&pl>0;   // s'ouvre : la semaine la plus récente qui a déjà des séances passées
+    if(op)opened=true;
+    h+='<details class="adm-wk"'+(op?' open':'')+'><summary><b>'+(w.n?'Semaine '+w.n:'Semaine')+'</b><span>'+(d?'du '+esc(fmtDay(d)):'')+'</span><em>'+(pl?dn+' / '+pl+' faite'+(dn>1?'s':''):'à venir')+'</em></summary>'+
+      l.map(function(x){var dd=parseISO(x[4]);return '<div class="adm-se sp-'+x[1]+(x[5]===-1?' fut':'')+'"><span class="adm-si">'+ic(x[1],15)+'</span><span class="adm-sm"><b>'+esc(x[2])+'</b><small>'+(dd?esc(DAYS[(dd.getDay()+6)%7].slice(0,3).toLowerCase()+'. '+fmtDay(dd)):'')+' · '+fm(x[3])+'</small>'+chip(x)+'</span></div>';}).join('')+'</details>';
+  });
+  if(!shown)h+='<p class="small muted" style="margin:8px 0 0">Aucune séance dans ce filtre.</p>';
+  return h;
+}
+var ADM_LOG={check:['check','Séance cochée','s'],uncheck:['undo','Séance décochée','s'],link:['watch','Cochée par la montre','s'],plan:['race','Plan créé','r'],race:['race','Course changée','r'],
+  adjust:['plan','Séances et heures réglées','r'],week:['swap','Semaine type changée','r'],gear:['bag','Matériel mis à jour','r'],away:['week','Absence','r'],injury:['alert','Blessure déclarée','r'],
+  step:['race','Course intermédiaire','r'],notif:['bell','Rappel activé','r'],watch:['watch','Montre connectée','r'],install:['phone','App installée','r'],visit:['home','Visite','v'],login:['lock','Connexion Google','v']};
+function admLogHtml(j){
+  var E=[];
+  (j.log||[]).forEach(function(x){if(ADM_LOG[x.k])E.push({t:x.t,k:x.k,d:x.d||''});});
+  (j.visits||[]).forEach(function(v){E.push({t:v.t,k:v.kind==='login'?'login':'visit',d:v.kind==='login'?'':(v.device||'')});});
+  E.sort(function(a,b){return b.t-a.t;});
+  var f=admLf,L=E.filter(function(x){return f==='all'||ADM_LOG[x.k][2]===({sess:'s',set:'r',visit:'v'})[f];});
+  var cnt={s:0,r:0,v:0};E.forEach(function(x){cnt[ADM_LOG[x.k][2]]++;});
+  var h='<div class="adm-fl adm-fl2" role="group" aria-label="Filtrer l’historique">'+[['all','Tout',E.length],['sess','Séances',cnt.s],['set','Réglages',cnt.r],['visit','Visites',cnt.v]].map(function(o){return '<button data-act="admlf" data-v="'+o[0]+'" aria-pressed="'+(f===o[0])+'">'+o[1]+' <span>'+o[2]+'</span></button>';}).join('')+'</div>';
+  if(!(j.log||[]).length)h+='<p class="small muted" style="margin:0 0 10px">Le journal de ses actions démarre à sa prochaine ouverture de l’app (dernière version), s’il garde les statistiques d’usage activées. En attendant : ses visites.</p>';
+  if(!L.length)return h+'<p class="small muted" style="margin:0">Rien dans ce filtre.</p>';
+  var today0=isoDate(today()),yest=isoDate(addDays(today(),-1)),last='',shown=L.slice(0,admLn);
+  shown.forEach(function(x){
+    var dt=new Date(x.t),dk=isoDate(dt),m=ADM_LOG[x.k];
+    if(dk!==last){last=dk;h+='<div class="adm-ld">'+(dk===today0?'Aujourd’hui':dk===yest?'Hier':esc(DAYS[(dt.getDay()+6)%7]+' '+fmtDay(dt)+(dt.getFullYear()!==today().getFullYear()?' '+dt.getFullYear():'')))+'</div>';}
+    var dd=esc(x.d).replace(/\d{4}-\d{2}-\d{2}/g,function(z){var q=parseISO(z);return q?fmtDay(q):z;});   // dates du journal en clair
+    h+='<div class="adm-le k-'+m[2]+'"><time>'+admHM(dt)+'</time><span class="adm-li">'+ic(m[0],14)+'</span><span class="adm-lt"><b>'+m[1]+'</b>'+(x.d?'<small>'+dd+'</small>':'')+'</span></div>';
+  });
+  if(L.length>shown.length)h+='<button class="rst" data-act="admlmore">Afficher les '+Math.min(80,L.length-shown.length)+' suivantes</button>';
+  return h;
+}
+function admDetailRefresh(){var el=document.getElementById('adm-det');if(el&&admCur&&admCache[admCur])el.outerHTML=admDetail(admCache[admCur]);}
 function admDetail(j){
   var u=j.user,r=j.race,p=j.plan,vs=j.visits||[],kv=function(k,v){return '<div class="adm-kv"><span>'+k+'</span><b>'+v+'</b></div>';};
   var yn=function(v,a,b){return v==null?'<span class="muted">Inconnu</span>':v?a:b;},grp2=function(t,rows,def){var p=t.split(' · ');return admFoldHtml('adm-u-'+p[0].toLowerCase().replace(/[^a-z]+/g,'-'),t,'','<div class="scard">'+rows+'</div>',def);};
@@ -167,6 +224,7 @@ function admDetail(j){
       kv('Progression',u.total?u.done+' / '+u.total+' · '+pc+' %':'<span class="muted">Pas encore reçue</span>')+(p?kv('Séances cochées',p.checked)+kv('Associations manuelles',p.linked)+kv('Questionnaire de niveau',p.levelTest?'Rempli':'Non')+kv('Absences',p.away)+(p.injuries!=null?kv('Blessures déclarées',p.injuries+(p.paused?' · <span class="chip">en pause</span>':'')):'')+kv('Séances manquées traitées',p.missed):''),true);}
   else h+=grp2('Plan',kv('Course','<span class="muted">Aucun plan créé</span>'));
   if(r)h+=grp2('Son plan, semaine par semaine',admPlanZoom(j.ps,r),true);
+  if(r)h+=admFoldHtml('adm-u-seances','Ses séances',(j.ps&&j.ps.ss&&j.ps.ss.length)?'12 dernières semaines':'',admSessHtml(j.ps),true);
   var sts=(j.steps||[]).slice().sort(function(x,y){return x.date>y.date?1:-1;});
   if(r)h+=grp2('Courses intermédiaires'+(sts.length?' · '+sts.length:''),sts.length?sts.map(function(st){
     var sd=parseISO(st.date),k=STEP_K[st.kind]?st.kind:'tri';
@@ -185,7 +243,7 @@ function admDetail(j){
   if((j.devices||[]).length)h+=grp2('Appareils · '+j.devices.length,j.devices.map(function(x){
     var t=[x.n?x.n+' visite'+(x.n>1?'s':''):'',x.garmin===1?'Garmin':x.garmin===0?'sans Garmin':'',x.sent?x.sent+' envoi'+(x.sent>1?'s':'')+' montre':'','vu '+admWhen(x.last)].filter(Boolean);
     return '<div class="adm-kv"><span>'+esc(x.device||'Inconnu')+'</span><b>'+esc(t.join(' · '))+'</b></div>';}).join(''));
-  h+=grp2('Historique',vs.length?vs.slice(0,60).map(function(v){return '<div class="adm-v"><time>'+esc(admWhen(v.t))+'</time><span>'+(v.kind==='login'?'<b>Connexion Google</b>':esc(v.device||'Visite'))+'</span></div>';}).join(''):'<div class="adm-kv"><span>Aucune visite enregistrée pour l’instant</span></div>');
+  h+=admFoldHtml('adm-u-historique','Historique',(j.log||[]).length?(j.log||[]).length+' action'+((j.log||[]).length>1?'s':''):'',admLogHtml(j),true);
   h+='<p class="small muted" style="margin:12px 4px 0">Installation, Garmin et envois vers la montre réunissent tous ses appareils : oui si c’est vrai sur au moins un, et le plus grand nombre d’envois. Ces informations ne sont connues que si l’utilisateur a gardé les statistiques d’usage activées, et seulement depuis cette version de l’app.</p>';
   return '<div id="adm-det">'+h+'</div>';
 }
