@@ -101,7 +101,7 @@ function renderVt(){
     vtWeek()+VT_UI.map(function(x){return vtCard(x,V);}).join('')+
     '<section class="vt-c sp-str"><div class="vt-h"><span class="ad-ic sp-str">'+ic('str',20)+'</span><b>Autres séances</b></div>'+VT_XS.map(function(x){return vtStep(x[0],x[1],vtDraft.sc[x[0]]||0,x[0]==='brick'&&!scBrickOk(vtDraft.sc)?'demande du vélo et de la course':x[2]);}).join('')+'</section>'+
     '<p class="vt-note">Ton plan garde sa progression, ses semaines de décharge et son affûtage. Monte progressivement : une hausse brutale du volume est la première cause de blessure. Tes coches restent ; une séance retirée perd la sienne.</p>'+
-    (any?'<button class="lnk vt-reset" data-act="vtreset">Tout remettre par défaut</button>':'')+
+    (any?'<button class="rst" data-act="vtreset">'+ic('undo',16)+'Tout remettre par défaut</button>':'')+
     '<div class="vt-bar" id="vt-bar">'+vtBarIn(V)+'</div>';
   showSheet('Ajuster mon entraînement','Séances et heures, sport par sport',b);
   sh.scrollTop=st;
@@ -258,7 +258,7 @@ function renderWd(){
     '<div class="wd-list">'+rows+'</div>'+
     (run?'<div class="rsec" style="margin-top:16px"><div class="eyebrow">À partir de</div><div class="rng" role="group" aria-label="À partir de"><button data-act="wdfrom" data-v="now" aria-pressed="'+(wdDraft.from==='now')+'">Cette semaine</button><button data-act="wdfrom" data-v="next" aria-pressed="'+(wdDraft.from==='next')+'">La semaine prochaine</button></div></div>':'')+
     '<p class="vt-note">Tes séances cochées restent cochées, sur leur nouveau jour. Les semaines passées ne changent pas.</p>'+
-    (id?'':'<button class="lnk vt-reset" data-act="wdreset">Revenir à la semaine d’origine</button>')+
+    (id?'':'<button class="rst" data-act="wdreset">'+ic('undo',16)+'Revenir à la semaine d’origine</button>')+
     '<div class="vt-bar"><div class="vt-bt"><span><b>'+(ch?'Nouvelle semaine type':'Ta semaine type actuelle')+'</b></span><small>'+(rest.length?'Repos le '+wdNames(rest):'Sans jour de repos')+'</small></div>'+
     '<button class="btn pri" data-act="wdapply"'+(ch?'':' disabled')+'>Appliquer</button></div>';
   showSheet('Ma semaine type','Quel jour, quelle séance',b);
@@ -291,7 +291,7 @@ function renderGear(){
   var b='<p class="small muted" style="margin:0 0 12px">Coche ce que tu emportes à la piscine : les éducatifs et les séries de bras de tes séances s’adaptent. Les distances ne changent pas.</p><div class="gear-l">'+
     GEAR_UI.map(function(x){var on=!!gearDraft[x[0]];return '<button class="gear-i" data-act="geartog" data-v="'+x[0]+'" aria-pressed="'+on+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span><i>'+(on?ic('check',16):'')+'</i></button>';}).join('')+'</div>'+
     '<button class="btn pri" data-act="gearsave" style="margin:16px 0 8px">Adapter mes séances</button>'+
-    (GEAR?'<button class="btn" data-act="gearclear" style="margin:0 0 8px">Revenir aux séances d’origine</button>':'')+
+    (GEAR?'<button class="rst" data-act="gearclear" style="margin:4px auto 12px">'+ic('undo',16)+'Revenir aux séances d’origine</button>':'')+
     '<p class="small muted" style="margin:8px 0 0">Rien de coché : les séances proposent des alternatives sans accessoire.</p>';
   showSheet('Matériel de natation','Adapte tes séances à ce que tu as',b);
   sh.scrollTop=st;

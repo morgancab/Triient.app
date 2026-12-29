@@ -437,6 +437,10 @@ svg[data-ch]{touch-action:pan-y;cursor:crosshair}
 .wd-link small{display:block;margin-top:2px;font-size:12.5px;color:var(--t2)}
 .wd-link .ic{color:var(--t3);flex:none}
 .vt-reset{display:block;margin:10px auto 0}
+/* Revenir aux réglages d'origine (Ajuster, Ma semaine type, Matériel) : pastille discrète mais visible, avec une flèche de retour */
+.rst{display:flex;align-items:center;justify-content:center;gap:7px;width:max-content;max-width:100%;height:40px;margin:16px auto 0;padding:0 16px;border:0;border-radius:999px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--brd);color:var(--t1);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.rst .ic{color:var(--t2);flex:none}
+.rst:active{background:var(--card3,#2a2a30)}
 .vt-bar{position:sticky;bottom:calc(-24px - var(--sab));z-index:4;display:flex;align-items:center;gap:12px;margin:16px -16px calc(-24px - var(--sab));padding:12px 16px calc(12px + var(--sab));background:rgba(20,20,22,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:.5px solid var(--sep)}
 .vt-bt{flex:1;min-width:0;font-size:14px;line-height:1.35}
 .vt-bt small{display:block;font-size:12px;color:var(--t3)}
