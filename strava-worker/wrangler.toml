@@ -24,6 +24,13 @@ APP_URL = "https://triient.vercel.app"
 # Suivi propriétaire (onglet Plus → Suivi de l'app) : secret ADMIN_EMAILS, e-mails Google autorisés séparés par des virgules.
 #   npx wrangler secret put ADMIN_EMAILS
 # Statistiques d'usage anonymes (compteurs agrégés par jour : aucun identifiant, aucune adresse IP stockée)
+# Limite anti-abus du compteur /pub/ev : 60 événements par minute et par adresse IP (comptage en mémoire chez Cloudflare, rien n'est stocké).
+# namespace_id : un nombre au choix, propre à ce compte Cloudflare.
+[[ratelimits]]
+name = "EV_LIMIT"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
 database_name = "triathlon-stats"

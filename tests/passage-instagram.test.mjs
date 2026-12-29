@@ -39,7 +39,8 @@ test('dans Instagram (iPhone) : « Ouvre ton plan dans Safari », lien de son pl
   assert.doesNotMatch(view(), /id="g-btn"/);
   const link = IM.planHandoffLink();
   assert.match(link, /^https:\/\/triient\.vercel\.app\/\?plan=/);
-  assert.equal(IM.planUnpack(link.split('plan=')[1]).name, 'Triathlon de Laval');
+  assert.equal(IM.planUnpack(link.split('plan=')[1].split('&')[0]).name, 'Triathlon de Laval');
+  assert.match(link, /&utm_source=instagram$/, 'la source suit le plan dans Safari');
 });
 
 test('dans Instagram (Android) : bouton « Ouvrir dans Chrome »', () => {

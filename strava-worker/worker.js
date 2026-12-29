@@ -538,10 +538,25 @@ async function pubSync(req, url, env) {
    on ne peut pas retrouver une personne. Événements acceptés : liste blanche ci-dessous ; propriétés tronquées. Lecture : GET /api/admin/stats (clé propriétaire). */
 const EVENTS = new Set(['wiz_start', 'wiz_error', 'gate_view', 'guest_start', 'login_step', 'login', 'account_deleted', 'cloud_enabled', 'cloud_restore', 'open', 'install', 'setup_view', 'plan_created', 'plan_changed', 'race_pick', 'search_miss', 'garmin_connected', 'vol_adjust',
   'inapp_view', 'inapp_action', 'install_card_view', 'install_click', 'install_accepted', 'install_dismissed', 'install_later', 'appinstalled', 'signup', 'plan_link', 'watch_pick', 'ab', 'week_order']);
+/* Garde-fous du compteur (n'importe qui peut l'appeler) : petit corps seulement, origines du site seulement (quand le navigateur l'indique),
+   et au plus EV_PER_MIN événements par minute et par adresse IP (limiteur Cloudflare EV_LIMIT, voir wrangler.toml).
+   L'adresse IP ne sert qu'à ce comptage, tenu en mémoire par Cloudflare : elle n'est jamais enregistrée. Au-delà, l'événement est ignoré (429). */
+const EV_MAX_BYTES = 600;
 async function pubEvent(req, env) {
   if (!env.DB) return json({ ok: false }, 200);
-  let b = null;
-  try { b = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+  const origin = req.headers.get('Origin');
+  if (origin && origin !== 'null') {
+    const allowed = String(env.ALLOWED_ORIGIN || '*').split(',').map((s) => s.trim());
+    if (!allowed.includes('*') && !allowed.includes(origin)) return json({ ok: false }, 403);
+  }
+  if (env.EV_LIMIT) {
+    const ip = req.headers.get('CF-Connecting-IP') || 'inconnue';
+    try { const { success } = await env.EV_LIMIT.limit({ key: 'ev:' + ip }); if (!success) return json({ ok: false, error: 'trop de requêtes' }, 429); } catch (e) { /* limiteur indisponible : on laisse passer */ }
+  }
+  let b = null, raw = '';
+  try { raw = await req.text(); } catch (e) { return json({ ok: false }, 400); }
+  if (raw.length > EV_MAX_BYTES) return json({ ok: false }, 413);
+  try { b = JSON.parse(raw); } catch (e) { return json({ ok: false }, 400); }
   const name = String((b && b.e) || '');
   if (!EVENTS.has(name)) return json({ ok: false }, 400);
   const prop = String((b && b.p) || '').toLowerCase().replace(/[^a-z0-9àâäçéèêëîïôöùûüÿœ'’ .:|_+/-]/g, '').trim().slice(0, 60);

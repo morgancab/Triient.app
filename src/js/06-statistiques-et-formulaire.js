@@ -6,13 +6,16 @@ function statsOn(){try{return !(state.ui&&state.ui.noStats)&&navigator.doNotTrac
 function trackOnce(name,prop){var tk=state.ui.tk||(state.ui.tk={});if(tk[name])return;tk[name]=1;save0();track(name,prop);}
 /* Source de la personne, retenue à sa première visite : ?utm_source=… dans le lien, sinon l'appli qui a ouvert le lien (Instagram…),
    sinon le site d'où elle vient, sinon « direct ». Ajoutée aux étapes de l'inscription pour savoir quel canal amène des comptes. */
+// « ig » est ajouté par les liens d'Instagram ; l'appli, elle, se reconnaît « instagram » : une seule source (idem Facebook, TikTok)
+var SRC_ALIAS={ig:'instagram','instagram.com':'instagram','l.instagram.com':'instagram',fb:'facebook','facebook.com':'facebook','l.facebook.com':'facebook','m.facebook.com':'facebook',tt:'tiktok'};
 function srcOf(){
-  if(state.ui.src)return state.ui.src;
+  if(state.ui.src)return SRC_ALIAS[state.ui.src]||state.ui.src;
   var s='';
   try{var m=/[?&]utm_source=([^&#]+)/.exec(location.search||'');if(m){s=decodeURIComponent(m[1]);history.replaceState(null,'',location.pathname+location.search.replace(/([?&])utm_source=[^&#]*&?/,'$1').replace(/[?&]$/,'')+location.hash);}}catch(e){}   // source lue : on la retire de l'adresse affichée
   if(!s){var a=inAppName();if(a&&a!=='app')s=a;}
   if(!s){try{var r=document.referrer?new URL(document.referrer).hostname.replace(/^(www|m|l|lm)\./,''):'';if(r&&r!==location.hostname)s=r;}catch(e){}}
   s=String(s||'direct').toLowerCase().replace(/[^a-z0-9.\-_]/g,'').slice(0,40)||'direct';
+  s=SRC_ALIAS[s]||s;
   state.ui.src=s;save0();return s;
 }
 function track(name,prop){

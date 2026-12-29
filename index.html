@@ -12,7 +12,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="format-detection" content="telephone=no">
 <meta name="description" content="Plan d’entraînement triathlon sur mesure : choisis ta course, suis tes séances, synchronise Garmin.">
-<title>Triient</title>
+<title>Triient · Ton plan de triathlon sur mesure</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -3450,6 +3450,7 @@ function planHandoffLink(){
   if(VISIT)q.push('visiteur');
   if(pk)q.push('plan='+pk);
   if(x&&x.k===AB.k&&!acct())q.push('ab='+x.v+'h');   // test A/B : la personne garde sa version dans Safari / Chrome, sans être recomptée
+  var sr=acct()?'':srcOf();if(sr&&sr!=='direct')q.push('utm_source='+encodeURIComponent(sr));   // la source suit : sinon, rouvert dans Safari, la visite compterait en « direct »
   return appLink()+(q.length?'?'+q.join('&'):'');
 }
 function handoffHtml(app,c){
@@ -3783,7 +3784,7 @@ function legalHtml(){
   return '<h4>Éditeur</h4>'+p('Application gratuite, éditée à titre personnel et sans but commercial.'+(LEGAL.editor?' Éditeur : '+esc(LEGAL.editor)+'.':'')+(LEGAL.contact?' Contact : '+esc(LEGAL.contact)+'.':''))+
     p('Hébergement de l’application : Vercel Inc. Serveur relais (recherche de courses, synchronisation Garmin facultative) : Cloudflare, Inc.')+
     '<h4>Confidentialité</h4>'+p('Il n’y a ni publicité ni suivi publicitaire. Pour créer ton plan, tu crées un compte en te connectant avec Google. Ton plan, tes séances cochées et tes réglages sont enregistrés sur ton appareil et dans ton compte, pour que tu les retrouves partout. Pour suivre le service, le propriétaire de l’app peut voir ton nom, ton e-mail, ta course, ta progression (séances prévues et faites, semaine par semaine et par sport, sans le détail de tes activités) et ta date de dernière visite (et la marque de ta montre, si tu l’indiques). Si les statistiques d’usage sont activées, il voit aussi ta ville approximative, déduite de ta connexion, sans garder ton adresse IP. Si tu actives le rappel la veille de ta course, l’adresse de notification de ton téléphone est enregistrée dans ton compte, seulement pour l’envoyer.')+
-    p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP. Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
+    p('Seule la recherche de courses envoie le texte que tu tapes (3 caractères ou plus) à notre serveur relais, qui interroge le calendrier World Triathlon. Rien n’est enregistré à ton nom ; les réponses sont simplement mises en cache quelques heures. Si tu actives la synchronisation Garmin, tes activités passent par intervals.icu et ce serveur relais, sans y être conservées.')+p('Nous comptons de façon <b>anonyme</b> quelques événements (ouverture de l’app, création d’un plan avec son format, course choisie, recherche sans résultat) pour améliorer le service : ce sont de simples compteurs par jour, sans identifiant, sans cookie et sans adresse IP enregistrée (elle sert seulement, sur le moment, à bloquer les envois abusifs). Tu peux les désactiver dans Réglages → À propos, et ils respectent l’option « Ne pas me suivre » de ton navigateur.')+p('Si tu actives la <b>sauvegarde cloud</b>, une copie de ton plan et de tes séances cochées est envoyée <b>chiffrée</b> (la clé reste dans ton code de récupération, que nous ne connaissons pas) : nous ne pouvons pas la lire. Tu peux la supprimer à tout moment dans Réglages. Ta clé intervals.icu n’y figure jamais.')+p('À la création du compte (connexion avec <b>Google</b>), nous enregistrons ton identifiant Google, ton e-mail, ton nom et les dates de connexion, ainsi que ton plan (course choisie, séances cochées, notes, réglages) pour le retrouver sur tous tes appareils. Si tu connectes Garmin, ta clé intervals.icu y est aussi enregistrée, chiffrée ; « Déconnecter Garmin » l’efface. Si les statistiques d’usage sont activées (Réglages → À propos), ton compte enregistre aussi ton type d’appareil et de navigateur (par exemple « iPhone · Safari »), si l’app est installée, si Garmin est connecté, le nombre de séances envoyées vers ta montre et d’activités Garmin reçues, et la date de tes visites (gardée un an). Elles servent uniquement à améliorer l’app ; les désactiver arrête cet enregistrement. Ces données ne sont ni vendues ni partagées. Tu peux les exporter ou supprimer ton compte à tout moment dans Réglages → Compte.')+
     '<h4>Avertissement</h4>'+p('Les plans proposés sont <b>indicatifs</b> et générés automatiquement : ils ne remplacent ni l’avis d’un médecin, ni celui d’un entraîneur. Consulte un professionnel de santé avant de reprendre ou d’intensifier une pratique sportive, et arrête-toi en cas de douleur ou de malaise. Tu t’entraînes sous ta seule responsabilité.')+
     '<h4>Données des courses</h4>'+p('Les noms, lieux, formats, distances et dates du catalogue sont donnés à titre indicatif, d’après des sources publiques (dont le calendrier de la Fédération Française de Triathlon et World Triathlon). Ils peuvent être incomplets ou changer : vérifie toujours auprès de l’organisateur avant de t’inscrire.')+
     '<h4>Marques et crédits</h4>'+p('IRONMAN et IRONMAN 70.3 sont des marques de leurs propriétaires ; Garmin, intervals.icu et World Triathlon sont cités pour identifier des services. Cette application est indépendante : elle n’est ni affiliée à ces organisations, ni approuvée par elles. Photo d’accueil : départ natation d’un Ironman, U.S. Navy (Chief Journalist Deborah Carson), domaine public.');
@@ -3797,13 +3798,16 @@ function statsOn(){try{return !(state.ui&&state.ui.noStats)&&navigator.doNotTrac
 function trackOnce(name,prop){var tk=state.ui.tk||(state.ui.tk={});if(tk[name])return;tk[name]=1;save0();track(name,prop);}
 /* Source de la personne, retenue à sa première visite : ?utm_source=… dans le lien, sinon l'appli qui a ouvert le lien (Instagram…),
    sinon le site d'où elle vient, sinon « direct ». Ajoutée aux étapes de l'inscription pour savoir quel canal amène des comptes. */
+// « ig » est ajouté par les liens d'Instagram ; l'appli, elle, se reconnaît « instagram » : une seule source (idem Facebook, TikTok)
+var SRC_ALIAS={ig:'instagram','instagram.com':'instagram','l.instagram.com':'instagram',fb:'facebook','facebook.com':'facebook','l.facebook.com':'facebook','m.facebook.com':'facebook',tt:'tiktok'};
 function srcOf(){
-  if(state.ui.src)return state.ui.src;
+  if(state.ui.src)return SRC_ALIAS[state.ui.src]||state.ui.src;
   var s='';
   try{var m=/[?&]utm_source=([^&#]+)/.exec(location.search||'');if(m){s=decodeURIComponent(m[1]);history.replaceState(null,'',location.pathname+location.search.replace(/([?&])utm_source=[^&#]*&?/,'$1').replace(/[?&]$/,'')+location.hash);}}catch(e){}   // source lue : on la retire de l'adresse affichée
   if(!s){var a=inAppName();if(a&&a!=='app')s=a;}
   if(!s){try{var r=document.referrer?new URL(document.referrer).hostname.replace(/^(www|m|l|lm)\./,''):'';if(r&&r!==location.hostname)s=r;}catch(e){}}
   s=String(s||'direct').toLowerCase().replace(/[^a-z0-9.\-_]/g,'').slice(0,40)||'direct';
+  s=SRC_ALIAS[s]||s;
   state.ui.src=s;save0();return s;
 }
 function track(name,prop){
@@ -5317,7 +5321,7 @@ function admAnalytics(D,E,days,now,end,perLbl,only){
     var steps=[['Page d’accueil vue',t('gate_view')],['« Créer mon plan » touché',t('guest_start')],['Formulaire « Ta course » ouvert',t('setup_view')],['Plan rempli',t('plan_created')],['Compte créé',newN]];
     // Par source (depuis le 27 novembre 2026) : d'où viennent les visiteurs, et lesquelles de ces sources amènent des comptes
     var tq0=E.top||{},srcs={};
-    ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var r=srcs[x[0]]||(srcs[x[0]]=[0,0,0,0]);r[i]+=x[1];});});
+    ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var sk=SRC_ALIAS[x[0]]||x[0],r=srcs[sk]||(srcs[sk]=[0,0,0,0]);r[i]+=x[1];});});   // anciens compteurs « ig » réunis avec « instagram »
     var sl=Object.keys(srcs).sort(function(a,b){return srcs[b][3]-srcs[a][3]||srcs[b][0]-srcs[a][0];});
   }
   // 1 a. En bref : visiteurs, taux visiteur → compte (jauge colorée), plus grosse perte, meilleure source
@@ -7075,7 +7079,7 @@ try{
   loadPubCfg();
   if(SETUP&&!gateNeeded())trackOnce('setup_view');else if(!SETUP){loadAdminStats();if(acct())acctBoot();else cloudBoot();}
 }catch(e){}
-try{document.title='Triient · '+RNAME;}catch(e){}
+try{document.title=(RCFG.fresh||gateNeeded())&&!RCFG.pending?'Triient · Ton plan de triathlon sur mesure':'Triient · '+RNAME;}catch(e){}   // visiteur : pas le nom de la course par défaut (c'est le titre vu dans Google et les partages)
 var r0=parseRoute();   // à lire avant le premier rendu, qui réécrit l'adresse
 render(false);
 if(!SETUP){

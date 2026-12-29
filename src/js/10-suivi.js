@@ -253,7 +253,7 @@ function admAnalytics(D,E,days,now,end,perLbl,only){
     var steps=[['Page d’accueil vue',t('gate_view')],['« Créer mon plan » touché',t('guest_start')],['Formulaire « Ta course » ouvert',t('setup_view')],['Plan rempli',t('plan_created')],['Compte créé',newN]];
     // Par source (depuis le 27 novembre 2026) : d'où viennent les visiteurs, et lesquelles de ces sources amènent des comptes
     var tq0=E.top||{},srcs={};
-    ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var r=srcs[x[0]]||(srcs[x[0]]=[0,0,0,0]);r[i]+=x[1];});});
+    ['gate_view','guest_start','login_step','signup'].forEach(function(k,i){(tq0[k]||[]).forEach(function(x){var sk=SRC_ALIAS[x[0]]||x[0],r=srcs[sk]||(srcs[sk]=[0,0,0,0]);r[i]+=x[1];});});   // anciens compteurs « ig » réunis avec « instagram »
     var sl=Object.keys(srcs).sort(function(a,b){return srcs[b][3]-srcs[a][3]||srcs[b][0]-srcs[a][0];});
   }
   // 1 a. En bref : visiteurs, taux visiteur → compte (jauge colorée), plus grosse perte, meilleure source

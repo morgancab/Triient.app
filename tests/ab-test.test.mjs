@@ -110,7 +110,7 @@ test('version B dans Instagram : passer dans Safari d’abord ; Safari garde la 
   assert.match(text(h), /Crée ton compte dans Safari/);
   assert.match(h, /data-act="inappcopy"/);
   const link = ig.IM.planHandoffLink();
-  assert.match(link, /\?ab=Bh$/);
+  assert.match(link, /\?ab=Bh&utm_source=instagram$/, 'la version et la source suivent dans Safari');
   const sf = visit(srv, { search: '&' + link.split('?')[1], globals: rnd(0.1) });
   await tick();
   assert.equal(sf.IM.state.ui.ab.v, 'B');
@@ -131,7 +131,7 @@ test('version A dans Instagram : le lien du plan emporte aussi la version', asyn
   const ig2 = loadApp({ race: undefined, today: TODAY, ua: INSTA, site: true, fetch: srv.fetch, state: JSON.parse(ig.store.get(KEY)) });
   await tick();
   const link = ig2.IM.planHandoffLink();
-  assert.match(link, /\?plan=[\w-]+&ab=Ah$/);
+  assert.match(link, /\?plan=[\w-]+&ab=Ah&utm_source=instagram$/);
   const sf = visit(srv, { search: '&' + link.split('?')[1], globals: rnd(0.9) });
   await tick();
   assert.equal(sf.IM.state.ui.ab.v, 'A');

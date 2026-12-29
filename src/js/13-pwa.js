@@ -28,7 +28,7 @@ try{
   loadPubCfg();
   if(SETUP&&!gateNeeded())trackOnce('setup_view');else if(!SETUP){loadAdminStats();if(acct())acctBoot();else cloudBoot();}
 }catch(e){}
-try{document.title='Triient · '+RNAME;}catch(e){}
+try{document.title=(RCFG.fresh||gateNeeded())&&!RCFG.pending?'Triient · Ton plan de triathlon sur mesure':'Triient · '+RNAME;}catch(e){}   // visiteur : pas le nom de la course par défaut (c'est le titre vu dans Google et les partages)
 var r0=parseRoute();   // à lire avant le premier rendu, qui réécrit l'adresse
 render(false);
 if(!SETUP){
