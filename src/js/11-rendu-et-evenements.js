@@ -131,10 +131,9 @@ document.addEventListener('click',function(e){
   else if(a==='vtreset'&&vtDraft){VT_UI.forEach(function(x){vtDraft.vt[x[0]]=null;});vtDraft.sc=scDefault(NSESS0);vtPrep();renderVt();}
   else if(a==='vtsc'&&vtDraft)vtSc(d.k,+d.v);
   else if(a==='wdopen')openWd();
-  else if(a==='wdtap'&&wdDraft)wdTap(+d.v);
   else if(a==='wdfrom'&&wdDraft){wdDraft.from=d.v;renderWd();}
-  else if(a==='wdsess'&&wdDraft)wdSess(d.v);
-  else if(a==='wdreset'&&wdDraft){wdDraft.d=[0,1,2,3,4,5,6];wdDraft.m={};wdDraft.sel=null;wdDraft.ss=null;renderWd();}
+  else if(a==='wdset'&&wdDraft)wdSet(d.k,+d.v);
+  else if(a==='wdreset'&&wdDraft)wdReset();
   else if(a==='wdapply'&&wdDraft)wdApply();
   else if(a==='vtapply'&&vtDraft)vtApply();
   else if(a==='awaytype'&&awayDraft&&(d.v==='injury')!==isInj(awayDraft)){   // vers ou depuis la blessure : nouveau brouillon (mêmes dates si déjà choisies)
