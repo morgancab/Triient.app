@@ -109,6 +109,7 @@ function swimRange(k){
 }
 function wkTgt(t,k){
   var zi={sprint:['Z4-Z5 HR','Z4-Z5 HR'],olympic:['Z4 HR','Z4 HR'],half:['Z3 HR','Z3 HR']}[FCLS]||['Z2-Z3 HR','Z2-Z3 HR'];
+  if(t==='R'&&runW(k)){var rw=runW(k);return rw[0]+'-'+rw[1]+'w';}   // capteur de foulée et puissance critique : watts absolus
   if(t==='R')return {soft:'Z1 HR',z2:'Z2 HR',tempo:'Z4 HR',im:zi[0]}[k]||'';   // allure de course : la FC accompagne l'allure
   if(t==='B'&&gHas('power')){var zb=BK[k];return zb?(zb[1]?Math.round(zb[1]*100):45)+'-'+Math.round(zb[2]*100)+'%':'';}   // capteur de puissance : % de FTP
   if(t==='B')return {soft:'Z1 HR',z2:'Z2 HR',ft:'Z3 HR',sw:'Z4 HR',im:zi[1]}[k]||'';
@@ -140,6 +141,7 @@ function wkPace(t,k){
   if(t==='S'){var sr=swimRange(k);return sr?mmss(sr[0])+'-'+mmss(sr[1])+'/100m Pace':'';}
   if(t==='B'&&gHas('power'))return '';   // la puissance prime sur la vitesse
   if(t==='B'){var apb=autoProf(),fb={im:1,ft:1.03,sw:1.10}[k];if(!apb||!apb.imBike||!fb)return '';var vb=apb.imBike*fb;return mmss(3600/(vb*1.05))+'-'+mmss(3600/(vb*0.95))+'/km Pace';}
+  if(t==='R'&&runW(k))return '';   // la puissance prime sur l'allure
   var ap=autoProf();if(t!=='R'||!ap)return '';
   var a,b;
   if(k==='im'&&ap.imRun){a=ap.imRun*0.97;b=ap.imRun*1.03;}
@@ -147,6 +149,21 @@ function wkPace(t,k){
   if(!a||!b)return '';
   return mmss(a)+'-'+mmss(b)+'/km Pace';
 }
+/* Frise des semaines (page Plan) : les barres sont fines (une par semaine) ; on touche ou on glisse, la semaine sous le doigt s'affiche
+   au-dessus, et elle s'ouvre au relâchement. Un simple toucher garde le comportement du bouton. */
+var tlScrub=null;
+function tlAt(x){
+  var s=tlScrub;if(!s)return;var bars=s.el.querySelectorAll('.tl-b'),r=s.el.getBoundingClientRect();if(!bars.length||!r.width)return;
+  var i=Math.max(0,Math.min(bars.length-1,Math.floor((x-r.left)/r.width*bars.length)));
+  if(s.i!=null&&s.i!==i)s.moved=true;
+  if(s.i===i)return;s.i=i;
+  Array.prototype.forEach.call(s.el.querySelectorAll('.tl-b.on'),function(b){b.classList.remove('on');});
+  bars[i].classList.add('on');var lab=document.getElementById('tl-lab');if(lab)lab.textContent=bars[i].getAttribute('aria-label');
+}
+document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest&&e.target.closest('.tl-bars');if(!b)return;tlScrub={el:b,i:null,moved:false};tlAt(e.clientX);});
+document.addEventListener('pointermove',function(e){if(tlScrub)tlAt(e.clientX);});
+document.addEventListener('pointerup',function(){var s=tlScrub;tlScrub=null;if(!s||!s.moved||s.i==null)return;var b=s.el.querySelectorAll('.tl-b')[s.i];if(b)b.click();});
+document.addEventListener('pointercancel',function(){tlScrub=null;});
 function wkText(wk){
   return wk.split('\n').filter(function(l){var t=l.trim();return !t||t.charAt(0)==='-'||/^\d+x$/.test(t)||/^(warmup|cooldown)$/i.test(t);}).map(function(l){
     var m=/^(\s*-\s)(?:(\D[^{]*?)\s+)?(\d+(?:m|s|mtr|km))\s+\{([RBS]):(\w+)\}\s*$/.exec(l);
@@ -355,7 +372,7 @@ function planTimeline(st,vis,live){
   if(cur)h+='<div class="tl-now" style="left:'+Math.max(9,Math.min(91,left(cur)))+'%">Aujourd’hui</div>';
   h+='<div class="tl-flags">';
   stepList().forEach(function(x){if(stepInPlan(x)){var n=Math.floor(idxOfDate(parseYmd(x.date))/7)+1;h+='<i class="tl-flag" style="left:'+left(n)+'%;color:#ff9f0a" title="'+esc(x.name)+'">'+ic('race',14)+'</i>';}});
-  h+='<i class="tl-flag" style="left:'+left(NW)+'%" title="'+esc(RNAME)+'">'+ic('race',14)+'</i></div><div class="tl-bars">';
+  h+='<i class="tl-flag" style="left:'+left(NW)+'%" title="'+esc(RNAME)+'">'+ic('race',14)+'</i></div><div class="tl-lab" id="tl-lab" aria-live="polite"></div><div class="tl-bars">';
   PLAN.forEach(function(w){
     var isCur=w.n===cur,past=cur&&w.n<cur,fut=cur&&w.n>cur,step=stepsOfWeek(w.n).length>0;
     h+='<button class="tl-b'+(isCur?' cur':'')+'" data-act="gowk" data-w="'+w.n+'" aria-label="Semaine '+w.n+', '+KIND[w.kind]+', '+fh(w.min)+'"'+(isCur?' aria-current="true"':'')+'><span style="height:'+Math.max(10,Math.round(w.min/mx*100))+'%;background:'+(isCur?'#fff':step?'#ff9f0a':colOf(w.n))+';opacity:'+(fut?'.45':past?'.75':'1')+'"></span></button>';

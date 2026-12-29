@@ -251,11 +251,35 @@ function normVol(V){
 function volFor(sc,vt){var V0=volPlan(sc);return normVol(vt?adjVol(V0,vt):V0);}
 var VOL0=volPlan(SC);                                  // volumes avant le réglage des heures (bornes « par défaut » des curseurs)
 var VOL=normVol(CFG.vt?adjVol(VOL0,CFG.vt):VOL0.map(function(v){return v.slice();}));
-var META=KINDS.map(function(k,i){return k==='race'?['race','Semaine de course : '+RNAME]:[k,k==='taper'&&T_TAPER===1?'Affûtage : on garde l’intensité, on baisse le volume':gx(REF_META[REFW[i]-1][1])];});
+var GEAR=(function(){try{var s=JSON.parse(localStorage.getItem(KEY)),g=s&&s.ui&&s.ui.prof&&s.ui.prof.gear;return g&&typeof g==='object'?g:null;}catch(e){return null;}})();
+/* Textes des semaines, des phases et des blocs, adaptés au plan réel : sans natation, vélo ou course (Ajuster mon entraînement), les phrases
+   (ou morceaux de phrase) qui en parlent disparaissent ; sans prolongateurs déclarés (Mon matériel), la position aéro devient la position basse.
+   Si tout disparaît, un texte général prend la place. Le thème court d'une semaine est remplacé par un thème neutre de son type. */
+var OFF_SP=SC?['swim','bike','run'].filter(function(k){return !SC[k];}):[];
+var OFF_RE={swim:/nag|natation|nage|eau libre|combinaison|mer ou chenal|chenal/i,bike:/vélo|aéro|bricks?\b|enchaînement|vent latéral/i,run:/course à pied|footing|cadence de course|jambes fatiguées|bricks?\b|enchaînement|course sur/i};
+function offHit(t){return OFF_SP.some(function(k){return OFF_RE[k].test(t);});}
+function planTxt(t,fb){
+  if(!t)return t;
+  if(GEAR&&GEAR.v===2&&!GEAR.aero)t=t.replace(/Position aéro/g,'Position basse').replace(/position aéro/g,'position basse');
+  if(!OFF_SP.length)return t;
+  var out=(t.match(/[^.!?]+[.!?]*/g)||[t]).map(function(x){
+    if(!offHit(x))return x;
+    // une liste (« tête : a, b, c » ou « a, b, c ») perd seulement ses éléments concernés ; sinon (ou si la tête est concernée) la phrase entière part
+    var end=(x.match(/[.!?]+\s*$/)||['.'])[0].trim(),body=x.trim().replace(/[.!?]+$/,''),ci=body.indexOf(' : '),head='',items;
+    if(ci>0){head=body.slice(0,ci);items=body.slice(ci+3).split(', ');if(offHit(head))return '';}
+    else{items=body.split(', ');if(offHit(items[0]))return '';}
+    items=items.filter(function(c){return !offHit(c);});
+    return items.length?' '+(head?head+' : ':'')+items.join(', ')+end:'';
+  }).join('').replace(/\s+/g,' ').trim();
+  return out||fb||'Régularité avant tout : fais tes séances clés, le reste suit.';
+}
+var THEME_FB={c1:'Nouvelle semaine de charge',c2:'Le volume continue de monter',c3:'La semaine la plus chargée du bloc',rec:'Décharge : récupère et assimile',taper:'Affûtage : on garde l’intensité, on baisse le volume'};
+function planTheme(t,k){if(!t)return t;var a=planTxt(t,'');return a&&a===t||a&&!offHit(t)?a:THEME_FB[k]||a||t;}
+var META=KINDS.map(function(k,i){return k==='race'?['race','Semaine de course : '+RNAME]:[k,k==='taper'&&T_TAPER===1?'Affûtage : on garde l’intensité, on baisse le volume':planTheme(gx(REF_META[REFW[i]-1][1]),k)];});
 var BUILD=NW-1-T_TAPER,PH_E1=Math.max(1,Math.round(BUILD*8/22)),PH_E2=Math.min(BUILD-1,Math.max(PH_E1+1,Math.round(BUILD*16/22)));
 var PHASES=REF_PHASES.map(function(p,i){
   var a=i===0?1:i===1?PH_E1+1:i===2?PH_E2+1:BUILD+1,b=i===0?PH_E1:i===1?PH_E2:i===2?BUILD:NW;
-  return {k:p.k,n:i===2?'Spécifique '+RL:p.n,a:a,b:b,col:p.col,tip:gx(p.tip),d:gx(p.d)};
+  return {k:p.k,n:i===2?'Spécifique '+RL:p.n,a:a,b:b,col:p.col,tip:planTxt(gx(p.tip)),d:planTxt(gx(p.d))};
 });
 function phaseOf(w){return w<=PH_E1?PHASES[0]:w<=PH_E2?PHASES[1]:w<=BUILD?PHASES[2]:PHASES[3];}
 var BLOCKS=(function(){
@@ -263,11 +287,11 @@ var BLOCKS=(function(){
   while(a<=BUILD){
     var b=Math.min(BUILD,a+3),k=phaseOf(a).k,part=(b-a+1<4)&&a>1;
     n++;
-    if(part)out.push({a:a,b:b,n:'Bloc '+n+' · Pic',g:gx(REF_BLOCKS[5].g)});
-    else{var t=txt[k]||txt.spe;out.push({a:a,b:b,n:'Bloc '+n+' · '+nm[k],g:gx(t[Math.min(cnt[k],t.length-1)])});cnt[k]++;}
+    if(part)out.push({a:a,b:b,n:'Bloc '+n+' · Pic',g:planTxt(gx(REF_BLOCKS[5].g))});
+    else{var t=txt[k]||txt.spe;out.push({a:a,b:b,n:'Bloc '+n+' · '+nm[k],g:planTxt(gx(t[Math.min(cnt[k],t.length-1)]))});cnt[k]++;}
     a=b+1;
   }
-  out.push({a:BUILD+1,b:NW,n:'Bloc '+(n+1)+' · Affûtage & course',g:gx(REF_BLOCKS[6].g)});
+  out.push({a:BUILD+1,b:NW,n:'Bloc '+(n+1)+' · Affûtage & course',g:planTxt(gx(REF_BLOCKS[6].g))});
   return out;
 })();
 
@@ -290,12 +314,14 @@ function repW(n,work,rest){return n>1?(n-1)+'x\n'+work+'\n'+rest+'\n\n'+work:wor
    car le plan est construit avant l'état. Sans réglage (null), les séances restent telles quelles ; un réglage vide ({}) veut dire
    « aucun accessoire ». Le matériel change le texte des séances (éducatifs, séries de bras, conseils), jamais les distances :
    totaux, séance envoyée à la montre et associations Garmin restent identiques. */
-var GEAR=(function(){try{var s=JSON.parse(localStorage.getItem(KEY)),g=s&&s.ui&&s.ui.prof&&s.ui.prof.gear;return g&&typeof g==='object'?g:null;}catch(e){return null;}})();
 /* Matériel de toutes les disciplines (Plus → Mon matériel) : gear = {v: 2, pull, pads, board, fins, snorkel, wetsuit, power, trainer, aero, cadence,
    treadmill, footpod, track, hrm}. gHas(k) : true (coché), false (déclaré sans), null (inconnu : pas de réglage, ou ancien réglage natation seule).
    Une absence ne change une séance que si elle a été déclarée (v: 2) ; sinon le plan reste celui d'origine. */
 var GEAR_SWIM=['pull','pads','board','fins','snorkel'];
 function gHas(k){if(!GEAR)return null;if(GEAR.v!==2&&GEAR_SWIM.indexOf(k)<0)return null;return !!GEAR[k];}
+// Capteur de foulée + puissance critique de course (gear.rcp, en W) : cibles de course en watts (part de la puissance critique, selon la zone)
+var RPOW={soft:[.60,.75],z2:[.75,.85],tempo:[.90,.97],im:({sprint:[1,1.05],olympic:[.97,1.02],half:[.90,.95]})[FCLS]||[.82,.88]};
+function runW(k){var c=gHas('footpod')&&GEAR.rcp,z=RPOW[k];return c&&z?[Math.round(c*z[0]),Math.round(c*z[1])]:null;}
 var PROF0=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));return (s&&s.ui&&s.ui.prof)||{};}catch(e){return {};}})();   // repères saisis (FTP…), lus avant l'état
 // Consignes du matériel ajoutées à la séance (jamais de changement de durée ni de distance) ; sans prolongateurs déclarés, « position aéro » devient « position basse ».
 function gearSess(s,ph,firstSwim){
@@ -796,7 +822,7 @@ function autoTok(t,k,ap,p){
 function tx(str){
   var ap=autoProf(),p=effProf(ap);
   return str.replace(/\{([brs]):(\w+)\}/g,function(_,t,k){
-    if(ap&&!(t==='b'&&gHas('power'))){var at=autoTok(t,k,ap,p);if(at)return at;}
+    if(ap&&!(t==='b'&&gHas('power'))&&!(t==='r'&&runW(k))){var at=autoTok(t,k,ap,p);if(at)return at;}
     var z,o=[];
     if(t==='b'&&gHas('power')===false){   // pas de capteur de puissance : pas de % FTP
       o.push(BK[k][0]);
@@ -811,6 +837,7 @@ function tx(str){
     }else if(t==='r'){
       z=RN[k];o.push(z[0],(z[1]?Math.round(z[1]*100)+'–':'< ')+Math.round(z[2]*100)+' % FC max');
       if(p.fc)o.push('≈ '+(z[1]?Math.round(p.fc*z[1])+'–':'< ')+Math.round(p.fc*z[2])+' bpm');
+      var rw=runW(k);if(rw)o.push('≈ '+rw[0]+'–'+rw[1]+' W');
       if(p.thr)o.push('allure indicative '+mmss(p.thr+z[3])+'–'+mmss(p.thr+z[4])+' /km');
     }else{
       z=SW[k];o.push(z[0]);

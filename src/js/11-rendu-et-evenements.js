@@ -124,7 +124,7 @@ document.addEventListener('click',function(e){
   else if(a==='awaylist')openAwayList();
   else if(a==='vtopen')openVt();
   else if(a==='gearopen')openGear();
-  else if(a==='geartog'&&gearDraft){gearDraft[d.v]=!gearDraft[d.v];renderGear();}
+  else if(a==='geartog'&&gearDraft){var gf=document.getElementById('gear-rcp');if(gf)gearDraft.rcp=gf.value;gearDraft[d.v]=!gearDraft[d.v];renderGear();}
   else if(a==='gearsave'&&gearDraft)gearSave();
   else if(a==='gearclear')gearApply(null);
   else if(a==='vtdef'&&vtDraft){var sd0=scDefault(NSESS0);vtDraft.vt[d.v]=null;vtDraft.sc[d.v]=sd0[d.v];if((d.v==='bike'||d.v==='run')&&scBrickOk(vtDraft.sc)&&!vtDraft.sc.brick)vtDraft.sc.brick=sd0.brick;vtPrep();renderVt();}   // vélo ou course remis : l'enchaînement retiré avec lui revient

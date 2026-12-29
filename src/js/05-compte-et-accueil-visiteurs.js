@@ -168,7 +168,10 @@ function watchChips(act,cur,list){return '<div class="wgrid">'+list.map(function
    compte intervals.icu, montre reliée à intervals.icu, clé API vérifiée tout de suite (nom du compte, nombre d'activités). */
 var wz={step:1,key:'',busy:false,err:'',res:null};
 function openWiz(step){step=step||1;if(step===1&&!watchOf())step=0;wz={step:step,key:'',busy:false,err:'',res:null};trackOnce('wiz_start','u');renderWiz();}   // « u » : une fois par appareil (avant : à chaque ouverture)
+// étapes de l'assistant atteintes (une fois par appareil) : 0 marque, 1 compte intervals.icu, 2 montre reliée, 3 clé ; ok / vide = issue
+function wzTrack(p){var tk=state.ui.tk||(state.ui.tk={}),k='wz:'+p;if(tk[k])return;tk[k]=1;save0();track('wiz_step',p+':'+((watchOf()||['inconnue'])[0]));}
 function renderWiz(){
+  wzTrack(wz.res?(wz.res.count>0?'ok':'vide'):String(wz.step));
   var s=wz.step,h='',w=watchBrand()||['autre','ta montre',''],k=w[0],B=w[1],app=w[2],
     dots='<div class="wzs">'+[1,2,3].map(function(i){return '<i class="'+(wz.res?'d':i<s?'d':i===s?'c':'')+'"'+(wz.res?'':' role="button" tabindex="0" data-act="wzgo" data-v="'+i+'" aria-label="Étape '+i+'"'+(i===s?' aria-current="step"':''))+'></i>';}).join('')+'</div>';
   var other='<button class="lnk" data-act="wzbrand" style="margin:0 0 4px;color:var(--t3)">Ce n’est pas ma montre</button>';

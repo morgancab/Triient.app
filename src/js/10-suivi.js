@@ -362,6 +362,10 @@ function admAnalytics(D,E,days,now,end,perLbl,only){
     var oldW=t('wiz_start')-wo,oldG=t('garmin_connected')-wk2-gs,gAcc=U.filter(function(u){return u.garmin===1;}).length;
     if(on('watch'))h+=card('Connexion de la montre',perL,
       admFunnel([['Ont ouvert l’assistant',wo],['Connectés via l’assistant',wk2]])+
+      (function(){var st={};(tp.wiz_step||[]).forEach(function(x){var k=String(x[0]).split(':')[0];st[k]=(st[k]||0)+x[1];});
+        if(!Object.keys(st).length)return '<p class="small muted" style="margin:10px 0 0">Étape par étape : les chiffres arrivent avec les prochaines ouvertures de l’assistant.</p>';
+        return '<div class="eyebrow" style="margin:16px 0 6px">Étape par étape</div>'+admFunnel([['Étape 1 · compte intervals.icu',st['1']||0],['Étape 2 · montre reliée',st['2']||0],['Étape 3 · clé collée',st['3']||0],['Connectée, activités reçues',st.ok||0]])+
+          (st.vide?'<div class="adm-mh" style="padding:10px 0 0;font-size:13.5px;color:var(--t2)"><span>Clé valide, mais aucune activité</span><b>'+st.vide+'</b></div>':'');})()+
       '<div class="adm-mh" style="padding:12px 0 0;font-size:13.5px;color:var(--t2)"><span>Échecs de connexion (tentatives)</span><b>'+t('wiz_error')+'</b></div>'+
       '<div class="eyebrow" style="margin:16px 0 8px">Autres repères</div>'+admRows([['Comptes avec Garmin connecté (aujourd’hui)',gAcc],['Garmin retrouvé sur un nouvel appareil, sans l’assistant',gs]],0)+
       admNote('Assistant : appareils qui l’ont ouvert, puis réussi. Une personne peut réessayer après un échec. Le chiffre fiable des personnes est « Comptes avec Garmin connecté » : il vient des comptes, sans doublon, et se met à jour à la prochaine ouverture de l’app de chacun.'+

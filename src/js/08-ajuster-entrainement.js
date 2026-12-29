@@ -305,7 +305,8 @@ function renderGear(){
   var b='<p class="vt-intro">Coche ce que tu as : tes séances s’adaptent (consignes, éducatifs, cibles en watts ou au cardio, séances envoyées à ta montre). Les durées et les distances ne changent pas.</p>'+
     GEAR_UI.map(function(g){
       return '<div class="gear-g"><div class="gear-h"><span class="ad-ic sp-'+(g[0]==='hr'?'run':g[0])+'">'+ic(g[0]==='hr'?'heart':g[0],16)+'</span><b>'+g[1]+'</b></div><div class="gear-l">'+
-        g[2].map(function(x){var on=!!gearDraft[x[0]];return '<button class="gear-i" data-act="geartog" data-v="'+x[0]+'" aria-pressed="'+on+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span><i>'+(on?ic('check',16):'')+'</i></button>';}).join('')+'</div></div>';
+        g[2].map(function(x){var on=!!gearDraft[x[0]];return '<button class="gear-i" data-act="geartog" data-v="'+x[0]+'" aria-pressed="'+on+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span><i>'+(on?ic('check',16):'')+'</i></button>'+
+          (x[0]==='footpod'&&on?'<label class="gear-f"><span><b>Ta puissance critique en course</b><small>Facultatif. Dans l’app Stryd : « Critical Power ». Tes séances de course auront des cibles en watts, aussi sur ta montre.</small></span><span class="gear-w"><input class="tinp" id="gear-rcp" type="number" inputmode="numeric" min="100" max="600" placeholder="ex. 260" value="'+esc(gearDraft.rcp||'')+'">W</span></label>':'');}).join('')+'</div></div>';
     }).join('')+
     '<button class="btn pri" data-act="gearsave" style="margin:16px 0 8px">Adapter mes séances'+(n?' · '+n+' coché'+(n>1?'s':''):'')+'</button>'+
     (GEAR?'<button class="rst" data-act="gearclear" style="margin:4px auto 12px">'+ic('undo',16)+'Revenir aux séances d’origine</button>':'')+
@@ -321,4 +322,9 @@ function gearApply(g){
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
 }
-function gearSave(){var g={v:2};GEAR_ALL.forEach(function(x){if(gearDraft&&gearDraft[x[0]])g[x[0]]=true;});gearApply(g);}
+function gearSave(){
+  var g={v:2};GEAR_ALL.forEach(function(x){if(gearDraft&&gearDraft[x[0]])g[x[0]]=true;});
+  var f=document.getElementById('gear-rcp'),w=f?Math.round(+f.value):Math.round(+(gearDraft&&gearDraft.rcp)||0);
+  if(g.footpod&&w>=100&&w<=600)g.rcp=w;   // puissance critique de course, avec le capteur de foulée seulement
+  gearApply(g);
+}
