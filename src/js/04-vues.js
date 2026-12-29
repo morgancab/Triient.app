@@ -168,7 +168,7 @@ function trainTiles(aw){
     mshort('week','Vacances & blessures','Vacances & blessures',inj?inj.label:aw?aw+' période'+(aw>1?'s':''):'Le plan s’adapte','awaylist','green',!!(inj||aw))+
     mshort('race','Mes courses','Mes courses',sl?sl+' course'+(sl>1?'s':'')+' intermédiaire'+(sl>1?'s':''):'Courses intermédiaires','steps','red',!!sl)+
     (lvOffered()?mshort('chart','Mon niveau','Mon niveau',lvAny()?'Mes temps de référence':'Estimer mes allures','level','orange',lvAny()):'')+
-    mshort('swim','Matériel natation','Matériel de natation',GEAR?gearSummary():'Pull-buoy, palmes…','gearopen','grey',!!GEAR);
+    mshort('bag','Mon matériel','Mon matériel',GEAR?gearSummary():'Pull-buoy, capteur de puissance…','gearopen','grey',!!GEAR);
   return '<div class="eyebrow sgl">Mon entraînement</div><div class="mscs" role="group" aria-label="Mon entraînement">'+h+'</div>';
 }
 function vMore(){

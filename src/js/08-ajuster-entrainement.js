@@ -278,30 +278,47 @@ function wdApply(){
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
 }
-/* ---------- Matériel de natation (Plus → Mon entraînement) ----------
-   Le matériel coché adapte le texte des séances de natation (voir gearize), jamais les distances. Il est rangé dans le profil
-   (state.ui.prof.gear, sauvegardé avec le compte) et le plan est reconstruit au rechargement, comme pour « Ajuster mon entraînement ». */
-var GEAR_UI=[['pull','Pull-buoy','Séries de bras : traction et gainage, jambes au repos'],['pads','Plaquettes','Force de traction, sur de courtes séries'],
-  ['board','Planche','Jambes seules : battements et position du corps'],['fins','Palmes','Éducatifs plus faciles : glisse et rotation'],
-  ['snorkel','Tuba frontal','Traction et alignement, sans penser à respirer']],gearDraft=null;
-function gearSummary(){if(!GEAR)return 'Pull-buoy, plaquettes, planche… : adapte tes séances';var l=GEAR_UI.filter(function(x){return GEAR[x[0]];}).map(function(x){return x[1].toLowerCase();});return l.length?l.join(', ').replace(/^./,function(c){return c.toUpperCase();}):'Sans accessoire';}
+/* ---------- Mon matériel (Plus → Mon entraînement) ----------
+   Le matériel coché adapte les séances (voir gearize pour la natation, gearSess pour les consignes, tx et wkTgt pour les cibles) : consignes,
+   éducatifs, cibles en watts ou au cardio, envoi à la montre. Jamais les durées ni les distances. Il est rangé dans le profil
+   (state.ui.prof.gear = {v: 2, …}, sauvegardé avec le compte) et le plan est reconstruit au rechargement, comme pour « Ajuster mon entraînement ». */
+var GEAR_UI=[
+  ['swim','Natation',[['pull','Pull-buoy','Séries de bras : traction et gainage, jambes au repos'],['pads','Plaquettes','Force de traction, sur de courtes séries'],
+    ['board','Planche','Jambes seules : battements et position du corps'],['fins','Palmes','Éducatifs plus faciles : glisse et rotation'],
+    ['snorkel','Tuba frontal','Traction et alignement, sans penser à respirer'],['wetsuit','Combinaison néoprène','Conseils d’eau libre et séances en combinaison avant la course']]],
+  ['bike','Vélo',[['power','Capteur de puissance','Cibles en watts, aussi sur ta montre'],['trainer','Home trainer','Consignes pour tes séances en intérieur'],
+    ['aero','Prolongateurs ou vélo de chrono','Travail de la position aéro'],['cadence','Capteur de cadence','Consignes de cadence en endurance']]],
+  ['run','Course à pied',[['treadmill','Tapis de course','Consignes pour le fractionné en intérieur'],['footpod','Capteur de foulée','Allure fiable, même sans GPS'],
+    ['track','Accès à une piste','Blocs sur l’anneau de 400 m']]],
+  ['hr','Vélo et course',[['hrm','Ceinture cardiaque','Cibles au cardio, plus fiables qu’au poignet']]]
+],gearDraft=null;
+var GEAR_ALL=[].concat.apply([],GEAR_UI.map(function(g){return g[2];}));
+function gearSummary(){
+  if(!GEAR)return 'Pull-buoy, capteur de puissance… : adapte tes séances';
+  var l=GEAR_ALL.filter(function(x){return GEAR[x[0]];}).map(function(x){return x[1];});
+  if(!l.length)return 'Sans matériel';
+  return (l.length>2?l.slice(0,2).join(', ')+' +'+(l.length-2):l.join(', '));
+}
 function openGear(){gearDraft=Object.assign({},GEAR||{});renderGear();sheetRoute('gear');}
 function renderGear(){
-  var sh=document.getElementById('sheet'),st=sh.scrollTop;
-  var b='<p class="small muted" style="margin:0 0 12px">Coche ce que tu emportes à la piscine : les éducatifs et les séries de bras de tes séances s’adaptent. Les distances ne changent pas.</p><div class="gear-l">'+
-    GEAR_UI.map(function(x){var on=!!gearDraft[x[0]];return '<button class="gear-i" data-act="geartog" data-v="'+x[0]+'" aria-pressed="'+on+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span><i>'+(on?ic('check',16):'')+'</i></button>';}).join('')+'</div>'+
-    '<button class="btn pri" data-act="gearsave" style="margin:16px 0 8px">Adapter mes séances</button>'+
+  var sh=document.getElementById('sheet'),st=sh.scrollTop,n=GEAR_ALL.filter(function(x){return gearDraft[x[0]];}).length;
+  var b='<p class="vt-intro">Coche ce que tu as : tes séances s’adaptent (consignes, éducatifs, cibles en watts ou au cardio, séances envoyées à ta montre). Les durées et les distances ne changent pas.</p>'+
+    GEAR_UI.map(function(g){
+      return '<div class="gear-g"><div class="gear-h"><span class="ad-ic sp-'+(g[0]==='hr'?'run':g[0])+'">'+ic(g[0]==='hr'?'heart':g[0],16)+'</span><b>'+g[1]+'</b></div><div class="gear-l">'+
+        g[2].map(function(x){var on=!!gearDraft[x[0]];return '<button class="gear-i" data-act="geartog" data-v="'+x[0]+'" aria-pressed="'+on+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span><i>'+(on?ic('check',16):'')+'</i></button>';}).join('')+'</div></div>';
+    }).join('')+
+    '<button class="btn pri" data-act="gearsave" style="margin:16px 0 8px">Adapter mes séances'+(n?' · '+n+' coché'+(n>1?'s':''):'')+'</button>'+
     (GEAR?'<button class="rst" data-act="gearclear" style="margin:4px auto 12px">'+ic('undo',16)+'Revenir aux séances d’origine</button>':'')+
-    '<p class="small muted" style="margin:8px 0 0">Rien de coché : les séances proposent des alternatives sans accessoire.</p>';
-  showSheet('Matériel de natation','Adapte tes séances à ce que tu as',b);
+    '<p class="small muted" style="margin:8px 0 0">Rien de coché : les séances proposent des alternatives sans matériel, et les cibles du vélo se font à l’effort ressenti.</p>';
+  showSheet('Mon matériel','Adapte tes séances à ce que tu as',b);
   sh.scrollTop=st;
 }
-// g : matériel retenu ({} = aucun accessoire), ou null pour revenir aux séances d'origine
+// g : matériel retenu ({v: 2} = aucun matériel), ou null pour revenir aux séances d'origine
 function gearApply(g){
   var p=state.ui.prof=state.ui.prof||{};
   if(g)p.gear=g;else delete p.gear;
-  state.ui.flash=g?'Séances de natation adaptées':'Séances de natation d’origine';save();
+  state.ui.flash=g?'Séances adaptées à ton matériel':'Séances d’origine';save();
   document.getElementById('sheetbg').classList.remove('on');sheetKey=null;sheetDepth=0;syncUrl(false);
   location.reload();
 }
-function gearSave(){var g={};GEAR_UI.forEach(function(x){if(gearDraft&&gearDraft[x[0]])g[x[0]]=true;});gearApply(g);}
+function gearSave(){var g={v:2};GEAR_ALL.forEach(function(x){if(gearDraft&&gearDraft[x[0]])g[x[0]]=true;});gearApply(g);}

@@ -291,6 +291,42 @@ function repW(n,work,rest){return n>1?(n-1)+'x\n'+work+'\n'+rest+'\n\n'+work:wor
    « aucun accessoire ». Le matériel change le texte des séances (éducatifs, séries de bras, conseils), jamais les distances :
    totaux, séance envoyée à la montre et associations Garmin restent identiques. */
 var GEAR=(function(){try{var s=JSON.parse(localStorage.getItem(KEY)),g=s&&s.ui&&s.ui.prof&&s.ui.prof.gear;return g&&typeof g==='object'?g:null;}catch(e){return null;}})();
+/* Matériel de toutes les disciplines (Plus → Mon matériel) : gear = {v: 2, pull, pads, board, fins, snorkel, wetsuit, power, trainer, aero, cadence,
+   treadmill, footpod, track, hrm}. gHas(k) : true (coché), false (déclaré sans), null (inconnu : pas de réglage, ou ancien réglage natation seule).
+   Une absence ne change une séance que si elle a été déclarée (v: 2) ; sinon le plan reste celui d'origine. */
+var GEAR_SWIM=['pull','pads','board','fins','snorkel'];
+function gHas(k){if(!GEAR)return null;if(GEAR.v!==2&&GEAR_SWIM.indexOf(k)<0)return null;return !!GEAR[k];}
+var PROF0=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));return (s&&s.ui&&s.ui.prof)||{};}catch(e){return {};}})();   // repères saisis (FTP…), lus avant l'état
+// Consignes du matériel ajoutées à la séance (jamais de changement de durée ni de distance) ; sans prolongateurs déclarés, « position aéro » devient « position basse ».
+function gearSess(s,ph,firstSwim){
+  if(!GEAR||s.sp==='rest'||s.sp==='race')return;
+  var L=s.lines.join(' '),add=[],has=gHas;
+  if(has('aero')===false){
+    var na=function(x){return x&&x.replace(/en position aéro/g,'en position basse (mains en bas du cintre)').replace(/Position aéro/g,'Position basse').replace(/position aéro/g,'position basse').replace(/ aéro (?=allure)/g,' ');};
+    s.title=na(s.title);s.sum=na(s.sum);s.goal=na(s.goal);if(s.tip)s.tip=na(s.tip);s.lines=s.lines.map(na);L=s.lines.join(' ');
+  }
+  if(s.sp==='bike'){
+    var q=/\{b:(ft|sw|im)\}/.test(L),lg=/Sortie longue/.test(s.title)||s.min>=150,end=/\{b:z2\}/.test(L);
+    if(has('trainer'))add.push(lg?'Home trainer : la sortie longue se fait plutôt dehors (vent, relances, position). En intérieur, 2 h suffisent : garde surtout les blocs.':'Home trainer : séance idéale en intérieur. Ventilateur face à toi, bidon à portée'+(q?' ; si ton home trainer est connecté, le mode ERG tient les watts des blocs pour toi':'')+'.');
+    if(has('power')&&q)add.push('Capteur de puissance : suis les watts des blocs, pas la vitesse (vent, pente) ; la régularité avant tout'+(PROF0.ftp?'':'. Renseigne ta FTP dans Réglages pour voir les watts exacts')+'.');
+    if(has('cadence')&&/tr\/min/.test(L))add.push('Capteur de cadence : affiche-la sur ton écran pour tenir les tr/min demandés'+(end?' ; en endurance, 85 à 95 tr/min sans forcer en côte':'')+'.');
+    else if(has('cadence')&&end)add.push('Capteur de cadence : garde 85 à 95 tr/min en endurance, sans forcer en côte.');
+    if(has('aero')&&(lg||/\{b:im\}/.test(L))&&!/aéro/.test(L))add.push(lg?'Prolongateurs : cumule 30 à 60 min en position aéro sur la sortie, par tranches de 10 à 20 min.':'Prolongateurs : fais les blocs à allure course en position aéro, pour habituer ton dos et ta nuque.');
+    if(has('hrm')&&!has('power')&&lg)add.push('Ceinture cardiaque : sur la sortie longue, reste dans ta zone 2 ; en côte, le cardio monte avec retard, lève le pied tôt.');
+  }
+  if(s.sp==='run'){
+    var rq=/\{r:(tempo|im)\}/.test(L),rl=/Sortie longue/.test(s.title);
+    if(has('treadmill')&&rq)add.push('Tapis de course : pente à 1 % pour compenser l’absence de vent, vitesse fixe pendant chaque bloc.');
+    if(has('track')&&rq&&/ × /.test(L))add.push('Piste : fais tes blocs sur l’anneau de 400 m, l’allure y est plus régulière qu’au GPS.');
+    if(has('footpod')&&rq)add.push('Capteur de foulée : allure et puissance plus fiables qu’au GPS, surtout en ville ou sous les arbres.');
+    if(has('hrm')&&(rl||/Footing/.test(s.title)))add.push('Ceinture cardiaque : '+(rl?'sortie longue':'footing')+' au cardio, sans dépasser ta zone 2 : plus fiable qu’au poignet.');
+  }
+  if(s.sp==='swim'&&has('wetsuit')){
+    if(/Rinçage/.test(s.title))add.push('Combinaison : enfile-la pour ce rinçage, pour la vérifier une dernière fois (fermeture, frottements au cou).');
+    else if(firstSwim&&(ph==='spe'||ph==='taper'))add.push('Combinaison : nage avec en eau libre au moins une fois toutes les deux semaines d’ici la course, pour habituer tes épaules et ta respiration.');
+  }
+  if(add.length)s.lines=s.lines.concat(add);
+}
 // éducatifs de l'échauffement : ceux que le matériel rend possibles d'abord, complétés par les classiques sans matériel
 function gearDrillList(){
   var g=GEAR,d=[];
@@ -676,12 +712,13 @@ function buildPlan(){
       nd=nd.map(function(l,a){var r=l.filter(function(x){return x.sp!=='rest';});if(r.length)return r;if(l.length)return l;var rs=restDay(w);rs.fr=1;rs.tp=iv[a];return [rs];});   // une séance arrivée sur le repos le remplace ; un jour vidé devient libre
       days=nd;
     }
-    var start=addDays(PLAN_START,(w-1)*7),wk={n:w,start:start,kind:kind,theme:meta[1],ph:phaseOf(w),days:[],min:0,m:0,count:0};
+    var start=addDays(PLAN_START,(w-1)*7),wk={n:w,start:start,kind:kind,theme:meta[1],ph:phaseOf(w),days:[],min:0,m:0,count:0},fsw=true;
     for(d=0;d<7;d++){
       var list=days[d];
       for(i=0;i<list.length;i++){
         var s=list[i];s.id=w+'.'+(s.tp!=null?s.tp:d)+'.'+s.sp;delete s.tp;s.w=w;s.d=d;
         if(!IS_SABLES){s.title=gx(s.title);s.tag=gx(s.tag);s.sum=gx(s.sum);s.goal=gx(s.goal);if(s.tip)s.tip=gx(s.tip);s.lines=s.lines.map(gx);}
+        gearSess(s,wk.ph.k,s.sp==='swim'&&fsw);if(s.sp==='swim')fsw=false;   // consignes du matériel
         if(s.sp!=='rest'){wk.count++;wk.min+=s.min;wk.m+=s.m;}
       }
       wk.days.push({i:d,name:DAYS[d],date:addDays(start,d),sessions:list});
@@ -759,8 +796,14 @@ function autoTok(t,k,ap,p){
 function tx(str){
   var ap=autoProf(),p=effProf(ap);
   return str.replace(/\{([brs]):(\w+)\}/g,function(_,t,k){
-    if(ap){var at=autoTok(t,k,ap,p);if(at)return at;}
+    if(ap&&!(t==='b'&&gHas('power'))){var at=autoTok(t,k,ap,p);if(at)return at;}
     var z,o=[];
+    if(t==='b'&&gHas('power')===false){   // pas de capteur de puissance : pas de % FTP
+      o.push(BK[k][0]);
+      if(gHas('hrm'))o.push('FC '+({soft:'zone 1',z2:'zone 2',ft:'zone 3',sw:'zone 4',im:({sprint:'zones 4–5',olympic:'zone 4',half:'zone 3'})[FCLS]||'zones 2–3'})[k]);
+      if(k==='im'&&!ap){var bi0=declBikeIm();if(bi0)o.push('≈ '+Math.round(bi0)+' km/h');}
+      return '('+o.join(' · ')+')';
+    }
     if(t==='b'){
       z=BK[k];o.push(z[0],(z[1]?Math.round(z[1]*100)+'–':'< ')+Math.round(z[2]*100)+' % FTP');
       if(p.ftp)o.push('≈ '+(z[1]?Math.round(p.ftp*z[1])+'–':'< ')+Math.round(p.ftp*z[2])+' W');

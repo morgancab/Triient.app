@@ -110,6 +110,7 @@ function swimRange(k){
 function wkTgt(t,k){
   var zi={sprint:['Z4-Z5 HR','Z4-Z5 HR'],olympic:['Z4 HR','Z4 HR'],half:['Z3 HR','Z3 HR']}[FCLS]||['Z2-Z3 HR','Z2-Z3 HR'];
   if(t==='R')return {soft:'Z1 HR',z2:'Z2 HR',tempo:'Z4 HR',im:zi[0]}[k]||'';   // allure de course : la FC accompagne l'allure
+  if(t==='B'&&gHas('power')){var zb=BK[k];return zb?(zb[1]?Math.round(zb[1]*100):45)+'-'+Math.round(zb[2]*100)+'%':'';}   // capteur de puissance : % de FTP
   if(t==='B')return {soft:'Z1 HR',z2:'Z2 HR',ft:'Z3 HR',sw:'Z4 HR',im:zi[1]}[k]||'';
   return '';
 }
@@ -137,6 +138,7 @@ function wkLab(t,k){
 // Prérequis côté intervals.icu : le « seuil d’allure » du sport (et ses zones d’allure) doit être renseigné, sinon l’allure est supprimée à l’export Garmin.
 function wkPace(t,k){
   if(t==='S'){var sr=swimRange(k);return sr?mmss(sr[0])+'-'+mmss(sr[1])+'/100m Pace':'';}
+  if(t==='B'&&gHas('power'))return '';   // la puissance prime sur la vitesse
   if(t==='B'){var apb=autoProf(),fb={im:1,ft:1.03,sw:1.10}[k];if(!apb||!apb.imBike||!fb)return '';var vb=apb.imBike*fb;return mmss(3600/(vb*1.05))+'-'+mmss(3600/(vb*0.95))+'/km Pace';}
   var ap=autoProf();if(t!=='R'||!ap)return '';
   var a,b;
